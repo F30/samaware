@@ -14,7 +14,6 @@ from .lib import SamawareTestCase
 
 
 class ViewsTestCase(SamawareTestCase):
-
     def setUp(self):
         super().setUp()
 
@@ -24,7 +23,6 @@ class ViewsTestCase(SamawareTestCase):
 
 
 class DashboardTest(ViewsTestCase):
-
     def test_dashboard(self):
         response = self.client.get(reverse('plugins:samaware:dashboard', kwargs={'event': self.event.slug}))
 
@@ -38,7 +36,6 @@ class DashboardTest(ViewsTestCase):
 
 
 class TalkOverviewTest(ViewsTestCase):
-
     def setUp(self):
         super().setUp()
 
@@ -46,13 +43,12 @@ class TalkOverviewTest(ViewsTestCase):
             self.submission = Submission.objects.get(id=1, event=self.event)
             self.speaker = self.submission.speakers.first()
 
-        self.path = reverse('plugins:samaware:talk_overview', kwargs={'event': self.event.slug,
-                                                                      'code': self.submission.code})
+        self.path = reverse(
+            'plugins:samaware:talk_overview', kwargs={'event': self.event.slug, 'code': self.submission.code}
+        )
 
     # Minification breaks matching for the exact HTML markup in the response
-    @modify_settings(MIDDLEWARE={
-        'remove': 'django_minify_html.middleware.MinifyHtmlMiddleware'
-    })
+    @modify_settings(MIDDLEWARE={'remove': 'django_minify_html.middleware.MinifyHtmlMiddleware'})
     def test_overview(self):
         response = self.client.get(self.path)
 
@@ -66,8 +62,9 @@ class TalkOverviewTest(ViewsTestCase):
         self.assertContains(response, 'Being streamed/recorded')
         self.assertContains(response, 'Mark as arrived')
 
-        arrived_url = reverse('orga:speakers.arrived', kwargs={'event': self.submission.event.slug,
-                                                               'code': self.speaker.code})
+        arrived_url = reverse(
+            'orga:speakers.arrived', kwargs={'event': self.submission.event.slug, 'code': self.speaker.code}
+        )
         self.assertContains(response, f'<form action="{arrived_url}"')
 
     def test_unreleased_changes(self):
@@ -93,8 +90,9 @@ class TalkOverviewTest(ViewsTestCase):
         with scope(event=self.event):
             submission = Submission.objects.get(state=SubmissionStates.CANCELED, event=self.event)
 
-        path = reverse('plugins:samaware:talk_overview', kwargs={'event': self.event.slug,
-                                                                 'code': submission.code})
+        path = reverse(
+            'plugins:samaware:talk_overview', kwargs={'event': self.event.slug, 'code': submission.code}
+        )
         response = self.client.get(path)
 
         self.assertEqual(response.status_code, 200)
@@ -104,7 +102,6 @@ class TalkOverviewTest(ViewsTestCase):
 
 
 class MissingSpeakersListTest(ViewsTestCase):
-
     def setUp(self):
         super().setUp()
         self.path = reverse('plugins:samaware:missing_speakers', kwargs={'event': self.event.slug})
@@ -136,7 +133,6 @@ class MissingSpeakersListTest(ViewsTestCase):
 
 
 class NoRecordingListTest(ViewsTestCase):
-
     def setUp(self):
         super().setUp()
         self.path = reverse('plugins:samaware:no_recording', kwargs={'event': self.event.slug})
@@ -160,8 +156,12 @@ class NoRecordingListTest(ViewsTestCase):
 
         with scope(event=self.event):
             submission = self.event.talks.filter(do_not_record=True).first()
-            rider = TechRider(event=self.event, author=self.admin, submission=submission,
-                              text='We are gonna need > 9000 couches on stage.')
+            rider = TechRider(
+                event=self.event,
+                author=self.admin,
+                submission=submission,
+                text='We are gonna need > 9000 couches on stage.',
+            )
             rider.save()
 
         response = self.client.get(self.path + '?no_rider=on')
@@ -170,7 +170,6 @@ class NoRecordingListTest(ViewsTestCase):
 
 
 class TechRiderTest(ViewsTestCase):
-
     def setUp(self):
         super().setUp()
 
@@ -179,8 +178,12 @@ class TechRiderTest(ViewsTestCase):
 
     def add_rider(self):
         with scope(event=self.event):
-            rider = TechRider(event=self.event, author=self.admin, submission=self.submission,
-                              text='We are gonna need > 9000 couches on stage.')
+            rider = TechRider(
+                event=self.event,
+                author=self.admin,
+                submission=self.submission,
+                text='We are gonna need > 9000 couches on stage.',
+            )
             rider.save()
 
         return rider
@@ -195,8 +198,12 @@ class TechRiderTest(ViewsTestCase):
         self.add_rider()
         with scope(event=self.event):
             submission_4 = Submission.objects.get(id=4, event=self.event)
-            rider = TechRider(event=self.event, author=self.admin, submission=submission_4,
-                              text='If the others get them, we also want couches!')
+            rider = TechRider(
+                event=self.event,
+                author=self.admin,
+                submission=submission_4,
+                text='If the others get them, we also want couches!',
+            )
             rider.save()
 
         response = self.client.get(path)
@@ -229,8 +236,9 @@ class TechRiderTest(ViewsTestCase):
     def test_update(self):
         rider = self.add_rider()
 
-        path = reverse('plugins:samaware:tech_rider_update', kwargs={'event': self.event.slug,
-                                                                     'pk': rider.pk})
+        path = reverse(
+            'plugins:samaware:tech_rider_update', kwargs={'event': self.event.slug, 'pk': rider.pk}
+        )
 
         response = self.client.get(path)
         self.assertEqual(response.status_code, 200)
@@ -249,8 +257,9 @@ class TechRiderTest(ViewsTestCase):
     def test_delete(self):
         rider = self.add_rider()
 
-        path = reverse('plugins:samaware:tech_rider_delete', kwargs={'event': self.event.slug,
-                                                                     'pk': rider.pk})
+        path = reverse(
+            'plugins:samaware:tech_rider_delete', kwargs={'event': self.event.slug, 'pk': rider.pk}
+        )
 
         response = self.client.get(path)
         self.assertEqual(response.status_code, 200)
@@ -277,16 +286,17 @@ class TechRiderTest(ViewsTestCase):
         self.client.logout()
         self.client.force_login(speaker_user)
 
-        path = reverse('plugins:samaware:tech_rider_update', kwargs={'event': self.event.slug,
-                                                                     'pk': rider.pk})
-        response = self.client.post(path, {'submission': self.submission.pk,
-                                           'text': 'Hello from the speaker'})
+        path = reverse(
+            'plugins:samaware:tech_rider_update', kwargs={'event': self.event.slug, 'pk': rider.pk}
+        )
+        response = self.client.post(
+            path, {'submission': self.submission.pk, 'text': 'Hello from the speaker'}
+        )
 
         self.assertEqual(response.status_code, 404)
 
 
 class CareMessageTest(ViewsTestCase):
-
     def setUp(self):
         super().setUp()
 
@@ -296,8 +306,12 @@ class CareMessageTest(ViewsTestCase):
 
     def add_message(self):
         with scope(event=self.event):
-            message = SpeakerCareMessage(event=self.event, author=self.admin, speaker=self.speaker,
-                                         text='This is an important announcement.')
+            message = SpeakerCareMessage(
+                event=self.event,
+                author=self.admin,
+                speaker=self.speaker,
+                text='This is an important announcement.',
+            )
             message.save()
 
         return message
@@ -318,16 +332,21 @@ class CareMessageTest(ViewsTestCase):
         self.assertEqual(response.context['care_messages'][0].speaker, self.speaker)
         self.assertEqual(len(response.context['table'].speaker_talks[self.speaker]), 1)
         self.assertEqual(response.context['table'].speaker_talks[self.speaker][0], self.submission)
-        self.assertEqual(response.context['table'].speaker_first_slots[self.speaker].submission,
-                         self.submission)
+        self.assertEqual(
+            response.context['table'].speaker_first_slots[self.speaker].submission, self.submission
+        )
 
     def test_list_sort(self):
         self.add_message()
 
         with scope(event=self.event):
             speaker_2 = SpeakerProfile.objects.get(id=4)
-            message_2 = SpeakerCareMessage(event=self.event, author=self.admin, speaker=speaker_2,
-                                         text='Another very important announcement.')
+            message_2 = SpeakerCareMessage(
+                event=self.event,
+                author=self.admin,
+                speaker=speaker_2,
+                text='Another very important announcement.',
+            )
             message_2.save()
 
         path = reverse('plugins:samaware:care_message_list', kwargs={'event': self.event.slug})
@@ -338,7 +357,7 @@ class CareMessageTest(ViewsTestCase):
         self.assertEqual(len(response.context['table'].data), 2)
         self.assertGreater(
             response.context['table'].speaker_first_slots[response.context['table'].data[0].speaker].start,
-            response.context['table'].speaker_first_slots[response.context['table'].data[1].speaker].start
+            response.context['table'].speaker_first_slots[response.context['table'].data[1].speaker].start,
         )
         self.assertEqual(response.context['table'].data[0].text, 'Another very important announcement.')
         self.assertEqual(response.context['table'].data[1].text, 'This is an important announcement.')
@@ -374,8 +393,9 @@ class CareMessageTest(ViewsTestCase):
     def test_update(self):
         message = self.add_message()
 
-        path = reverse('plugins:samaware:care_message_update', kwargs={'event': self.event.slug,
-                                                                       'pk': message.pk})
+        path = reverse(
+            'plugins:samaware:care_message_update', kwargs={'event': self.event.slug, 'pk': message.pk}
+        )
 
         response = self.client.get(path)
         self.assertEqual(response.status_code, 200)
@@ -394,8 +414,9 @@ class CareMessageTest(ViewsTestCase):
     def test_delete(self):
         message = self.add_message()
 
-        path = reverse('plugins:samaware:care_message_delete', kwargs={'event': self.event.slug,
-                                                                       'pk': message.pk})
+        path = reverse(
+            'plugins:samaware:care_message_delete', kwargs={'event': self.event.slug, 'pk': message.pk}
+        )
 
         response = self.client.get(path)
         self.assertEqual(response.status_code, 200)
@@ -418,8 +439,9 @@ class CareMessageTest(ViewsTestCase):
         with scope(event=self.event):
             submission = Submission.objects.filter(event=self.event, speakers=self.speaker).first()
 
-        path = reverse('plugins:samaware:talk_overview', kwargs={'event': self.event.slug,
-                                                                 'code': submission.code})
+        path = reverse(
+            'plugins:samaware:talk_overview', kwargs={'event': self.event.slug, 'code': submission.code}
+        )
         response = self.client.get(path)
 
         self.assertEqual(response.status_code, 200)
@@ -428,7 +450,6 @@ class CareMessageTest(ViewsTestCase):
 
 
 class SearchFragmentTest(ViewsTestCase):
-
     def setUp(self):
         super().setUp()
         self.path = reverse('plugins:samaware:search_fragment', kwargs={'event': self.event.slug})
@@ -457,15 +478,16 @@ class SearchFragmentTest(ViewsTestCase):
 
 
 class InternalNotesFragmentTest(ViewsTestCase):
-
     def setUp(self):
         super().setUp()
 
         with scope(event=self.event):
             self.submission = Submission.objects.get(id=1, event=self.event)
 
-        self.path = reverse('plugins:samaware:internal_notes_fragment',
-                            kwargs={'event': self.event.slug, 'code': self.submission.code})
+        self.path = reverse(
+            'plugins:samaware:internal_notes_fragment',
+            kwargs={'event': self.event.slug, 'code': self.submission.code},
+        )
 
     def test_get(self):
         response = self.client.get(self.path)
@@ -492,15 +514,16 @@ class InternalNotesFragmentTest(ViewsTestCase):
 
 
 class TechRiderFragmentTest(ViewsTestCase):
-
     def setUp(self):
         super().setUp()
 
         with scope(event=self.event):
             self.submission = Submission.objects.get(id=1, event=self.event)
 
-        self.path = reverse('plugins:samaware:tech_rider_fragment',
-                            kwargs={'event': self.event.slug, 'code': self.submission.code})
+        self.path = reverse(
+            'plugins:samaware:tech_rider_fragment',
+            kwargs={'event': self.event.slug, 'code': self.submission.code},
+        )
 
     def test_get(self):
         response = self.client.get(self.path)

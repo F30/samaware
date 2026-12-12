@@ -38,8 +38,9 @@ def get_slots_missing_speakers(event, timeframe=None):
     """
 
     unarrived_speakers = SpeakerProfile.objects.filter(event=event, has_arrived=False)
-    slots = event.wip_schedule.talks.filter(submission__speakers__in=unarrived_speakers,
-                                            submission__state__in=SubmissionStates.accepted_states)
+    slots = event.wip_schedule.talks.filter(
+        submission__speakers__in=unarrived_speakers, submission__state__in=SubmissionStates.accepted_states
+    )
     slots = slots.distinct()
 
     if timeframe is None:
@@ -55,8 +56,9 @@ def get_slots_without_recording(event, timeframe=None):
     Returns TalkSlots whose talk has "Don't record" set, optionally starting within a specified timeframe.
     """
 
-    slots = event.wip_schedule.talks.filter(submission__do_not_record=True,
-                                            submission__state__in=SubmissionStates.accepted_states)
+    slots = event.wip_schedule.talks.filter(
+        submission__do_not_record=True, submission__state__in=SubmissionStates.accepted_states
+    )
 
     if timeframe is None:
         return slots
@@ -95,7 +97,8 @@ def talks_for_speakers(speakers, event):
 
     return {
         speaker: [slot.submission for slot in slots.filter(submission__speakers=speaker)]
-    for speaker in speakers}
+        for speaker in speakers
+    }
 
 
 def first_slot_for_speakers(speakers, event):
@@ -105,11 +108,12 @@ def first_slot_for_speakers(speakers, event):
     time.
     """
 
-    slots = event.wip_schedule.talks.order_by('start').select_related('submission') \
-                                                      .prefetch_related('submission__speakers')
-    return {
-        speaker: slots.filter(submission__speakers=speaker).first()
-    for speaker in speakers}
+    slots = (
+        event.wip_schedule.talks.order_by('start')
+        .select_related('submission')
+        .prefetch_related('submission__speakers')
+    )
+    return {speaker: slots.filter(submission__speakers=speaker).first() for speaker in speakers}
 
 
 def get_talks_in_other_events(speaker, event):
@@ -125,15 +129,23 @@ def get_talks_in_other_events(speaker, event):
         Proxy Model for `pretalx.submission.models.Submission` which overwrites the default Manager with
         one *not* scoped to an Event.
         """
+
         objects = SubmissionManager()
 
         class Meta:
             proxy = True
 
     with scopes_disabled():
-        submissions = AllEventsSubmission.objects.filter(
-            speakers__user=speaker.user, state__in=SubmissionStates.accepted_states, event__is_public=True
-        ).exclude(event=event).order_by('-created').select_related('event')
+        submissions = (
+            AllEventsSubmission.objects.filter(
+                speakers__user=speaker.user,
+                state__in=SubmissionStates.accepted_states,
+                event__is_public=True,
+            )
+            .exclude(event=event)
+            .order_by('-created')
+            .select_related('event')
+        )
 
         # Check if submissions is really contained in the latest published Schedule: There might be no
         # (public) schedule at all or it might be accepted but not scheduled (and therefore not publicly

@@ -11,10 +11,10 @@ from . import models
 
 def _get_talk_overview_link(record):
 
-    return reverse('plugins:samaware:talk_overview', kwargs={
-        'event': record.submission.event.slug,
-        'code': record.submission.code
-    })
+    return reverse(
+        'plugins:samaware:talk_overview',
+        kwargs={'event': record.submission.event.slug, 'code': record.submission.code},
+    )
 
 
 class SpeakersColumn(django_tables2.TemplateColumn):
@@ -31,21 +31,20 @@ class SpeakersColumn(django_tables2.TemplateColumn):
 
 
 class MissingSpeakersTable(django_tables2.Table):
-
     track = django_tables2.TemplateColumn(
         accessor='submission__track',
         verbose_name='',
-        template_name='samaware/table_cols/track.html'
+        template_name='samaware/table_cols/track.html',
     )
     submission = django_tables2.Column(
         accessor='submission__title',
         verbose_name=_('Title'),
-        linkify=_get_talk_overview_link
+        linkify=_get_talk_overview_link,
     )
     speakers = SpeakersColumn(
         accessor='submission__speakers__all',
         verbose_name=_('Speakers'),
-        orderable=False
+        orderable=False,
     )
 
     class Meta:
@@ -59,16 +58,15 @@ class MissingSpeakersTable(django_tables2.Table):
 
 
 class NoRecordingTable(django_tables2.Table):
-
     track = django_tables2.TemplateColumn(
         accessor='submission__track',
         verbose_name='',
-        template_name='samaware/table_cols/track.html'
+        template_name='samaware/table_cols/track.html',
     )
     submission = django_tables2.Column(
         accessor='submission__title',
         verbose_name=_('Title'),
-        linkify=_get_talk_overview_link
+        linkify=_get_talk_overview_link,
     )
 
     class Meta:
@@ -83,28 +81,27 @@ class NoRecordingTable(django_tables2.Table):
 
 def _get_tech_rider_link(record):
 
-    return reverse('plugins:samaware:tech_rider_update', kwargs={
-        'event': record.submission.event.slug,
-        'pk': record.submission.tech_rider.pk
-    })
+    return reverse(
+        'plugins:samaware:tech_rider_update',
+        kwargs={'event': record.submission.event.slug, 'pk': record.submission.tech_rider.pk},
+    )
 
 
 class TechRiderTable(django_tables2.Table):
-
     submission = django_tables2.Column(
         accessor='submission__title',
         verbose_name=_('Talk'),
-        linkify=_get_tech_rider_link
+        linkify=_get_tech_rider_link,
     )
     updated = django_tables2.DateTimeColumn(
-        accessor = 'submission__tech_rider__updated',
-        verbose_name=_('Updated')
+        accessor='submission__tech_rider__updated',
+        verbose_name=_('Updated'),
     )
     text = django_tables2.TemplateColumn(
         accessor='submission__tech_rider__text',
         orderable=False,
         linkify=_get_tech_rider_link,
-        template_name='samaware/table_cols/truncate_text.html'
+        template_name='samaware/table_cols/truncate_text.html',
     )
 
     class Meta:
@@ -114,29 +111,28 @@ class TechRiderTable(django_tables2.Table):
 
 
 class CareMessageTable(django_tables2.Table):
-
     speaker = django_tables2.Column(
         accessor='speaker',
-        order_by=('speaker__name', 'speaker__user__name')
+        order_by=('speaker__name', 'speaker__user__name'),
     )
     text = django_tables2.TemplateColumn(
         accessor='text',
         orderable=False,
         linkify=True,
-        template_name='samaware/table_cols/truncate_text.html'
+        template_name='samaware/table_cols/truncate_text.html',
     )
     talks = django_tables2.Column(
         verbose_name=_('Talks'),
         orderable=False,
         # Prevent django-tables2 from considering all values empty, actual values get set
         # through render_talks()
-        empty_values=()
+        empty_values=(),
     )
     first_start = django_tables2.DateTimeColumn(
         verbose_name=_('1st Talk Start'),
         # Prevent django-tables2 from considering all values empty, actual values get set
         # through render_first_start()
-        empty_values=()
+        empty_values=(),
     )
 
     class Meta:
@@ -154,8 +150,9 @@ class CareMessageTable(django_tables2.Table):
 
     def render_talks(self, record):
         def get_link(talk):
-            url = reverse('plugins:samaware:talk_overview', kwargs={'event': talk.event.slug,
-                                                                    'code': talk.code})
+            url = reverse(
+                'plugins:samaware:talk_overview', kwargs={'event': talk.event.slug, 'code': talk.code}
+            )
             return format_html('<a href="{}">{}</a>', url, talk.title)
 
         talks = self.speaker_talks[record.speaker]
@@ -166,6 +163,7 @@ class CareMessageTable(django_tables2.Table):
         return date_format(localtime(slot.start), 'SHORT_DATETIME_FORMAT')
 
     def order_first_start(self, queryset, is_descending):
-        ordered = sorted(queryset, key=lambda m: self.speaker_first_slots[m.speaker].start,
-                         reverse=is_descending)
+        ordered = sorted(
+            queryset, key=lambda m: self.speaker_first_slots[m.speaker].start, reverse=is_descending
+        )
         return (ordered, True)

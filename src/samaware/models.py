@@ -32,11 +32,17 @@ class TechRider(models.Model):
     """
 
     event = models.ForeignKey(Event, related_name='tech_riders', on_delete=models.CASCADE)
-    submission = models.OneToOneField(Submission, verbose_name=_('Submission'), related_name='tech_rider',
-                                      on_delete=models.CASCADE)
+    submission = models.OneToOneField(
+        Submission, verbose_name=_('Submission'), related_name='tech_rider', on_delete=models.CASCADE
+    )
     text = models.TextField(_('Text'), blank=True, help_text=phrases.base.use_markdown)
-    author = models.ForeignKey(User, verbose_name=_('Author'), null=True,
-                               related_name='authored_tech_riders', on_delete=models.SET_NULL)
+    author = models.ForeignKey(
+        User,
+        verbose_name=_('Author'),
+        null=True,
+        related_name='authored_tech_riders',
+        on_delete=models.SET_NULL,
+    )
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
 
@@ -46,8 +52,9 @@ class TechRider(models.Model):
         return f'TechRider(event={self.event.slug}, submission={self.submission})'
 
     def get_absolute_url(self):
-        return reverse('plugins:samaware:tech_rider_update', kwargs={'event': self.event.slug,
-                                                                     'pk': self.pk})
+        return reverse(
+            'plugins:samaware:tech_rider_update', kwargs={'event': self.event.slug, 'pk': self.pk}
+        )
 
     @classmethod
     def upcoming_objects(cls, event, timeframe):
@@ -73,11 +80,20 @@ class SpeakerCareMessage(models.Model):
     """
 
     event = models.ForeignKey(Event, related_name='speaker_care_messages', on_delete=models.CASCADE)
-    speaker = models.ForeignKey(SpeakerProfile, verbose_name=_('Speaker'),
-                                related_name='speaker_care_messages', on_delete=models.CASCADE)
+    speaker = models.ForeignKey(
+        SpeakerProfile,
+        verbose_name=_('Speaker'),
+        related_name='speaker_care_messages',
+        on_delete=models.CASCADE,
+    )
     text = models.TextField(_('Text'))
-    author = models.ForeignKey(User, verbose_name=_('Author'), null=True,
-                               related_name='authored_care_messages', on_delete=models.SET_NULL)
+    author = models.ForeignKey(
+        User,
+        verbose_name=_('Author'),
+        null=True,
+        related_name='authored_care_messages',
+        on_delete=models.SET_NULL,
+    )
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
 
@@ -88,5 +104,6 @@ class SpeakerCareMessage(models.Model):
         return f'SpeakerCareMessage(event={self.event.slug}, user={speaker_name})'
 
     def get_absolute_url(self):
-        return reverse('plugins:samaware:care_message_update', kwargs={'event': self.event.slug,
-                                                                       'pk': self.pk})
+        return reverse(
+            'plugins:samaware:care_message_update', kwargs={'event': self.event.slug, 'pk': self.pk}
+        )

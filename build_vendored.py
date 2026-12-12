@@ -60,5 +60,4 @@ def _download_htmx():
 
 
 if __name__ == '__main__':
-
     _download_vendored_deps()

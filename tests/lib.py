@@ -10,7 +10,6 @@ from pretalx.schedule.models.slot import TalkSlot
 
 
 class SamawareTestCase(TestCase):
-
     fixtures = ['samaware']
 
     @classmethod

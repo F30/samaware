@@ -13,7 +13,6 @@ from .lib import SamawareTestCase
 
 
 class QueriesTest(SamawareTestCase):
-
     def test_all_speakers(self):
         with scope(event=self.event):
             speakers = queries.get_all_speakers(self.event)
@@ -164,7 +163,6 @@ class QueriesTest(SamawareTestCase):
 
 
 class UnreleasedChangesTest(SamawareTestCase):
-
     def test_moved(self):
         with scope(event=self.event):
             submission_1 = Submission.objects.get(id=1, event=self.event)

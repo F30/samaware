@@ -8,19 +8,16 @@ from .models import SamAwareSettings, SpeakerCareMessage, TechRider
 
 
 class SubmissionChoiceField(SafeModelChoiceField):
-
     def label_from_instance(self, obj):
         return obj.title
 
 
 class SpeakerChoiceField(SafeModelChoiceField):
-
     def label_from_instance(self, obj):
         return obj.get_display_name()
 
 
 class UpcomingFilter(forms.Form):
-
     # Restore Django's default renderer, which gets overwritten globally by pretalx
     default_renderer = forms.renderers.DjangoTemplates
 
@@ -28,12 +25,10 @@ class UpcomingFilter(forms.Form):
 
 
 class NoRecordingFilter(UpcomingFilter):
-
     no_rider = forms.BooleanField(label=_('Without Tech Rider only'), label_suffix='', required=False)
 
 
 class InternalNotesForm(forms.ModelForm):
-
     default_renderer = forms.renderers.DjangoTemplates
 
     class Meta:
@@ -42,7 +37,6 @@ class InternalNotesForm(forms.ModelForm):
 
 
 class TechRiderForm(forms.ModelForm):
-
     class Meta:
         model = TechRider
         fields = ['submission', 'text']
@@ -66,7 +60,6 @@ class TechRiderForm(forms.ModelForm):
 
 
 class CareMessageForm(forms.ModelForm):
-
     class Meta:
         model = SpeakerCareMessage
         fields = ['speaker', 'text']
@@ -87,7 +80,6 @@ class CareMessageForm(forms.ModelForm):
 
 
 class SamAwareSettingsForm(forms.ModelForm):
-
     class Meta:
         model = SamAwareSettings
         fields = []

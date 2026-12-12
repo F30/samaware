@@ -71,7 +71,8 @@ Now, you should be able to start the development server through:
 
     make run
 
-Make sure to have a look at the Makefile as it also provides useful targets for testing and linting.
+Make sure to have a look at the Makefile as it also provides useful targets for testing, linting, and
+auto-formatting.
 
 Finally, open the running instance in a browser and enable SamAware in the orga interface for your demo Event under "Settings" / "Plugins" / "Features".
 

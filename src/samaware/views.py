@@ -33,7 +33,6 @@ from . import forms, models, queries, tables
 # Given that this is only 'unsafe-eval' (*not* 'unsafe-inline'), I can live with it for now
 @method_decorator(csp_update({'script-src': ["'unsafe-eval'"]}), name='dispatch')
 class Dashboard(EventPermissionRequired, TemplateView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     template_name = 'samaware/dashboard.html'
     timeframe = datetime.timedelta(hours=4)
@@ -45,22 +44,23 @@ class Dashboard(EventPermissionRequired, TemplateView):
 
         data['total_speakers'] = queries.get_all_speakers(self.request.event)
         data['arrived_speakers'] = queries.get_arrived_speakers(self.request.event)
-        data['slots_missing_speakers'] = queries.get_slots_missing_speakers(self.request.event,
-                                                                            self.timeframe)
+        data['slots_missing_speakers'] = queries.get_slots_missing_speakers(
+            self.request.event, self.timeframe
+        )
         data['unreleased_changes'] = self.request.event.wip_schedule.changes
         data['speaker_care_messages'] = self.request.event.speaker_care_messages.all()
         data['tech_riders'] = self.request.event.tech_riders.all()
         data['tech_riders_4h'] = models.TechRider.upcoming_objects(self.request.event, self.timeframe)
         data['no_recording_slots'] = no_recording_slots
         data['no_recording_no_rider_slots'] = no_recording_slots.filter(submission__tech_rider__isnull=True)
-        data['no_recording_slots_4h'] = queries.get_slots_without_recording(self.request.event,
-                                                                            self.timeframe)
+        data['no_recording_slots_4h'] = queries.get_slots_without_recording(
+            self.request.event, self.timeframe
+        )
 
         return data
 
 
 class TalkOverview(PermissionRequired, DetailView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     slug_field = 'code'
     slug_url_kwarg = 'code'
@@ -90,7 +90,6 @@ class TalkOverview(PermissionRequired, DetailView):
 
 
 class MissingSpeakersList(EventPermissionRequired, SingleTableMixin, ListView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     table_class = tables.MissingSpeakersTable
     table_pagination = False
@@ -102,13 +101,13 @@ class MissingSpeakersList(EventPermissionRequired, SingleTableMixin, ListView):
     def get_queryset(self):
         filter_form = self.filter_form()
         if filter_form.is_valid() and filter_form.cleaned_data.get('upcoming'):
-            slots = queries.get_slots_missing_speakers(self.request.event,
-                                                       timeframe=self.upcoming_timeframe)
+            slots = queries.get_slots_missing_speakers(self.request.event, timeframe=self.upcoming_timeframe)
         else:
             slots = queries.get_slots_missing_speakers(self.request.event)
 
-        return slots.select_related('submission', 'submission__track', 'submission__event', 'room') \
-                    .prefetch_related('submission__speakers')
+        return slots.select_related(
+            'submission', 'submission__track', 'submission__event', 'room'
+        ).prefetch_related('submission__speakers')
 
     @context
     def filter_form(self):
@@ -116,7 +115,6 @@ class MissingSpeakersList(EventPermissionRequired, SingleTableMixin, ListView):
 
 
 class NoRecordingList(EventPermissionRequired, SingleTableMixin, ListView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     table_class = tables.NoRecordingTable
     table_pagination = False
@@ -129,8 +127,9 @@ class NoRecordingList(EventPermissionRequired, SingleTableMixin, ListView):
         filter_form = self.filter_form()
 
         if filter_form.is_valid() and filter_form.cleaned_data.get('upcoming'):
-            slots = queries.get_slots_without_recording(self.request.event,
-                                                        timeframe=self.upcoming_timeframe)
+            slots = queries.get_slots_without_recording(
+                self.request.event, timeframe=self.upcoming_timeframe
+            )
         else:
             slots = queries.get_slots_without_recording(self.request.event)
 
@@ -145,7 +144,6 @@ class NoRecordingList(EventPermissionRequired, SingleTableMixin, ListView):
 
 
 class TechRiderList(EventPermissionRequired, SingleTableMixin, ListView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     table_class = tables.TechRiderTable
     table_pagination = False
@@ -171,7 +169,6 @@ class TechRiderList(EventPermissionRequired, SingleTableMixin, ListView):
 
 
 class BaseTechRiderEdit(PermissionRequired, CreateOrUpdateView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     model = models.TechRider
     form_class = forms.TechRiderForm
@@ -198,7 +195,6 @@ class BaseTechRiderEdit(PermissionRequired, CreateOrUpdateView):
 
 
 class TechRiderEdit(BaseTechRiderEdit):
-
     template_name = 'samaware/tech_rider_edit.html'
 
     def get_object(self, queryset=None):
@@ -216,8 +212,9 @@ class TechRiderEdit(BaseTechRiderEdit):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
 
-        submissions_filter = Q(state__in=SubmissionStates.accepted_states) | \
-                             Q(pending_state__in=SubmissionStates.accepted_states)
+        submissions_filter = Q(state__in=SubmissionStates.accepted_states) | Q(
+            pending_state__in=SubmissionStates.accepted_states
+        )
         if self.object:
             submissions_filter |= Q(pk=self.object.submission.pk)
         kwargs['submission_queryset'] = self.request.event.submissions.filter(submissions_filter)
@@ -226,7 +223,6 @@ class TechRiderEdit(BaseTechRiderEdit):
 
 
 class TechRiderDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     model = models.TechRider
 
@@ -247,7 +243,6 @@ class TechRiderDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
 
 
 class CareMessageList(EventPermissionRequired, SingleTableMixin, ListView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     table_class = tables.CareMessageTable
     table_pagination = False
@@ -265,8 +260,9 @@ class CareMessageList(EventPermissionRequired, SingleTableMixin, ListView):
     def get_table_kwargs(self):
         kwargs = super().get_table_kwargs()
         kwargs['speaker_talks'] = queries.talks_for_speakers(self.speakers_with_message, self.request.event)
-        kwargs['speaker_first_slots'] = queries.first_slot_for_speakers(self.speakers_with_message,
-                                                                        self.request.event)
+        kwargs['speaker_first_slots'] = queries.first_slot_for_speakers(
+            self.speakers_with_message, self.request.event
+        )
         return kwargs
 
     @cached_property
@@ -275,7 +271,6 @@ class CareMessageList(EventPermissionRequired, SingleTableMixin, ListView):
 
 
 class CareMessageEdit(PermissionRequired, CreateOrUpdateView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     model = models.SpeakerCareMessage
     form_class = forms.CareMessageForm
@@ -330,7 +325,6 @@ class CareMessageEdit(PermissionRequired, CreateOrUpdateView):
 
 
 class CareMessageDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     model = models.SpeakerCareMessage
 
@@ -351,7 +345,6 @@ class CareMessageDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
 
 
 class SearchFragment(EventPermissionRequired, TemplateView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     template_name = 'samaware/fragments/search_result.html'
 
@@ -364,17 +357,20 @@ class SearchFragment(EventPermissionRequired, TemplateView):
         query = self.request.GET.get('query')
         if query:
             speakers = speakers.filter(Q(name__icontains=query) | Q(user__name__icontains=query))
-            slots = slots.filter(Q(submission__title__icontains=query) |
-                                 Q(submission__speakers__in=speakers))
+            slots = slots.filter(
+                Q(submission__title__icontains=query) | Q(submission__speakers__in=speakers)
+            )
 
-        data['slots'] = slots.order_by('submission__title').distinct() \
-                             .select_related('submission', 'submission__track', 'submission__event', 'room')
+        data['slots'] = (
+            slots.order_by('submission__title')
+            .distinct()
+            .select_related('submission', 'submission__track', 'submission__event', 'room')
+        )
 
         return data
 
 
 class InternalNotesFragment(PermissionRequired, UpdateView):
-
     permission_required = samaware.REQUIRED_PERMISSIONS
     model = Submission
     slug_field = 'code'
@@ -402,7 +398,6 @@ class InternalNotesFragment(PermissionRequired, UpdateView):
 
 
 class TechRiderFragment(BaseTechRiderEdit):
-
     slug_url_kwarg = 'code'
     template_name = 'samaware/fragments/form_or_content.html'
 
@@ -418,8 +413,9 @@ class TechRiderFragment(BaseTechRiderEdit):
         if queryset is None:
             queryset = self.get_queryset()
 
-        self.submission = Submission.objects.get(code=self.kwargs[self.slug_url_kwarg],
-                                                 event=self.request.event)
+        self.submission = Submission.objects.get(
+            code=self.kwargs[self.slug_url_kwarg], event=self.request.event
+        )
         return queryset.filter(submission=self.submission, event=self.request.event).first()
 
     def get_context_data(self, **kwargs):

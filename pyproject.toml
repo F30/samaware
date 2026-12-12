@@ -51,18 +51,21 @@ exclude = ["migrations"]
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-  "ANN", "C90", "COM", "D1", "D200", "D202", "D203", "D205", "D212", "DJ006", "DJ007", "E741", "EM", "FBT",
-  "FIX", "N818", "PERF203", "PLR", "PLW0603", "PT", "PTH", "RET", "RUF012", "RSE", "S308", "S311", "S603",
-  "T20", "TD", "TRY"
+  "ANN", "C90", "COM", "CPY", "D1", "D104", "D200", "D202", "D203", "D205", "D212", "DJ006", "DJ007", "E741",
+  "EM", "FBT", "FIX", "ICN", "ISC", "N818", "PERF203", "PLR", "PLW0603", "PT", "PTH", "RET", "RUF012",
+  "S308", "S311", "S603", "T20", "TD", "TRY"
 ]
 
 [tool.ruff.lint.flake8-quotes]
 inline-quotes = "single"
-multiline-quotes = "single"
+multiline-quotes = "double"
 docstring-quotes = "double"
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.ruff.format]
+quote-style = "single"
 
 
 [tool.pylint.main]

@@ -17,6 +17,10 @@ lint:
 	# Also use pylint for now, until Ruff supports multi-file analysis
 	pylint $(SOURCE_DIR) $(TESTS_DIR) build_vendored.py
 
+format:
+	ruff check --fix $(SOURCE_DIR) $(TESTS_DIR) build_vendored.py
+	ruff format $(SOURCE_DIR) $(TESTS_DIR) build_vendored.py
+
 src/samaware/static/samaware/vendor:
 	./build_vendored.py
 
