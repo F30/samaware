@@ -13,17 +13,17 @@ from pathlib import Path
 from setuptools import build_meta as _orig
 
 # Expose all symbols of the original build backend
-from setuptools.build_meta import *  # noqa: F403, pylint: disable=W0401, W0614
+from setuptools.build_meta import *  # noqa: F403
 
 
-def build_sdist(sdist_directory, config_settings=None):  # pylint: disable=E0102
+def build_sdist(sdist_directory, config_settings=None):
 
     _download_vendored_deps()
 
     return _orig.build_sdist(sdist_directory, config_settings)
 
 
-def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):  # pylint: disable=E0102
+def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
 
     _download_vendored_deps()
 

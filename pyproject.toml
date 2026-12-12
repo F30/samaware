@@ -24,7 +24,7 @@ requires-python = ">= 3.13"
 dependencies = ["django-context-decorator", "django-csp>=4.0", "django-scopes", "django-tables2"]
 
 [project.optional-dependencies]
-dev = ["build", "setuptools", "ruff", "pylint", "pytest", "pytest-django"]
+dev = ["build", "setuptools", "ruff", "ty", "django-stubs", "pytest", "pytest-django"]
 
 [project.urls]
 homepage = "https://github.com/f30/samaware"
@@ -68,27 +68,33 @@ convention = "google"
 quote-style = "single"
 
 
-[tool.pylint.main]
-# Use as many jobs as available CPU cores
-jobs = 0
-ignore = ["migrations"]
+[tool.ty.src]
+# Same as for ruff above
+exclude = ["migrations"]
 
-[tool.pylint.reports]
-reports = false
-
-[tool.pylint."messages control"]
-disable = [
-  "design", "too-many-nested-blocks", "fixme", "global-statement", "missing-docstring", "no-else-return",
-  "duplicate-code", "consider-using-with", "broad-exception-raised", "locally-disabled"
-]
-good-names = ["e", "f", "fd", "i", "ip", "j", "k", "_"]
-
-[tool.pylint.format]
-max-line-length = 109
-expected-line-ending-format = "LF"
-
-[tool.pylint.spelling]
-generated-members = ["objects", "id", "request", "DoesNotExist"]
+# Use ty for cross-file analysis of signatures, imports, etc., even without type hints in our code base
+[tool.ty.rules]
+all = "ignore"
+# Call signatures & invocations
+missing-argument = "error"
+too-many-positional-arguments = "error"
+unknown-argument = "error"
+parameter-already-assigned = "error"
+not-callable = "error"
+no-matching-overload = "warn"
+# Cross-file imports & symbol resolution
+import-not-found = "error"
+unresolved-reference = "error"
+possibly-unresolved-reference = "warn"
+# Guaranteed runtime errors
+not-iterable = "error"
+not-subscriptable = "error"
+invalid-raise = "error"
+invalid-exception-caught = "error"
+# Class & mixin hierarchy (Class-based Views)
+duplicate-base = "error"
+inconsistent-mro = "error"
+invalid-super-argument = "error"
 
 
 [tool.pytest.ini_options]

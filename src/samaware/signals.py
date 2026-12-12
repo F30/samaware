@@ -11,7 +11,7 @@ submission_html = EventPluginSignal()
 
 
 @receiver(nav_event, dispatch_uid='samaware_nav')
-def navbar_info(sender, request, **kwargs):  # noqa: ARG001, pylint: disable=W0613
+def navbar_info(sender, request, **kwargs):  # noqa: ARG001
 
     if not request.user.has_perm(samaware.REQUIRED_PERMISSIONS, request.event):
         return []

@@ -245,7 +245,7 @@ class TechRiderTest(ViewsTestCase):
         self.assertEqual(response.context['object'], rider)
 
         text = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr.'
-        response = self.client.post(path, {'submission': rider.submission.pk, 'text': text})  # pylint: disable=E1101
+        response = self.client.post(path, {'submission': rider.submission.pk, 'text': text})
         self.assertEqual(response.status_code, 302)
 
         with scope(event=self.event):
@@ -402,7 +402,7 @@ class CareMessageTest(ViewsTestCase):
         self.assertEqual(response.context['object'], message)
 
         text = 'Lorem ipsum dolor sit amet, consetetur sadipscing elitr.'
-        response = self.client.post(path, {'speaker': message.speaker.pk, 'text': text})  # pylint: disable=E1101
+        response = self.client.post(path, {'speaker': message.speaker.pk, 'text': text})
         self.assertEqual(response.status_code, 302)
 
         with scope(event=self.event):

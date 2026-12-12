@@ -9,8 +9,6 @@ from pretalx.person.models import SpeakerProfile, User
 from pretalx.schedule.models import TalkSlot
 from pretalx.submission.models import Submission
 
-# pylint: disable=E1101
-
 
 class SamAwareSettings(models.Model):
     """

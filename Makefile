@@ -14,8 +14,7 @@ test:
 
 lint:
 	ruff check $(SOURCE_DIR) $(TESTS_DIR) build_vendored.py
-	# Also use pylint for now, until Ruff supports multi-file analysis
-	pylint $(SOURCE_DIR) $(TESTS_DIR) build_vendored.py
+	ty check $(SOURCE_DIR) $(TESTS_DIR) build_vendored.py
 
 format:
 	ruff check --fix $(SOURCE_DIR) $(TESTS_DIR) build_vendored.py

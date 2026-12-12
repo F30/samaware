@@ -388,7 +388,7 @@ class InternalNotesFragment(PermissionRequired, UpdateView):
         return data
 
     def form_valid(self, form):
-        self.object = form.save()  # pylint: disable=W0201
+        self.object = form.save()
 
         data = self.get_context_data()
         data['show_form'] = False
