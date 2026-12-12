@@ -79,9 +79,8 @@ class TalkOverview(PermissionRequired, DetailView):
         # Get Submission's slots in the currrent WiP Schedule
         data['submission_wip_slots'] = obj.slots.filter(schedule__version__isnull=True)
 
-        data['speaker_profiles'] = {user: user.event_profile(obj.event) for user in obj.speakers.all()}
         data['other_event_talks'] = {
-            user: queries.get_talks_in_other_events(user, obj.event) for user in obj.speakers.all()
+            speaker: queries.get_talks_in_other_events(speaker, obj.event) for speaker in obj.speakers.all()
         }
         data['speaker_care_messages'] = self.request.event.speaker_care_messages.filter(
             speaker__in=obj.speakers.all()
@@ -110,12 +109,6 @@ class MissingSpeakersList(EventPermissionRequired, SingleTableMixin, ListView):
 
         return slots.select_related('submission', 'submission__track', 'submission__event', 'room') \
                     .prefetch_related('submission__speakers')
-
-    def get_table_kwargs(self):
-        kwargs = super().get_table_kwargs()
-        profiles = queries.get_all_speakers(self.request.event).select_related('user', 'event')
-        kwargs['event_profiles'] = {profile.user: profile for profile in profiles}
-        return kwargs
 
     @context
     def filter_form(self):
@@ -303,7 +296,7 @@ class CareMessageEdit(PermissionRequired, CreateOrUpdateView):
     def get_permission_object(self):
         obj = self.get_object()
         if obj:
-            return obj.speaker.event_profile(self.request.event)
+            return obj.speaker
         else:
             return self.request.event
 
@@ -333,7 +326,7 @@ class CareMessageEdit(PermissionRequired, CreateOrUpdateView):
     def speaker_profile(self):
         if self.object is None:
             return None
-        return self.object.speaker.event_profile(self.object.event)
+        return self.object.speaker
 
 
 class CareMessageDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
@@ -342,7 +335,7 @@ class CareMessageDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
     model = models.SpeakerCareMessage
 
     def get_permission_object(self):
-        return self.get_object().speaker.event_profile(self.request.event)
+        return self.get_object().speaker
 
     @property
     def action_object_name(self):
@@ -366,16 +359,16 @@ class SearchFragment(EventPermissionRequired, TemplateView):
         data = super().get_context_data(**kwargs)
 
         slots = self.request.event.wip_schedule.talks.filter(submission__isnull=False)
-        speakers = queries.get_all_speakers(self.request.event).select_related('user')
+        speakers = queries.get_all_speakers(self.request.event)
 
         query = self.request.GET.get('query')
         if query:
-            users = speakers.filter(user__name__icontains=query).values_list('user', flat=True)
-            slots = slots.filter(Q(submission__title__icontains=query) | Q(submission__speakers__in=users))
+            speakers = speakers.filter(Q(name__icontains=query) | Q(user__name__icontains=query))
+            slots = slots.filter(Q(submission__title__icontains=query) |
+                                 Q(submission__speakers__in=speakers))
 
         data['slots'] = slots.order_by('submission__title').distinct() \
                              .select_related('submission', 'submission__track', 'submission__event', 'room')
-        data['event_profiles'] = {profile.user: profile for profile in speakers}
 
         return data
 

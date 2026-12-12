@@ -19,9 +19,7 @@ def _get_talk_overview_link(record):
 
 class SpeakersColumn(django_tables2.TemplateColumn):
     """
-    TemplateColumn that uses the "speakers.html" template and includes speaker profiles for the event in its
-    context. For this to work, the profiles must be available as the "event_profiles" property of the table
-    using the column.
+    TemplateColumn that uses the "speakers.html" template to render a list of speaker profiles.
     """
 
     def __init__(self, **kwargs):
@@ -29,7 +27,6 @@ class SpeakersColumn(django_tables2.TemplateColumn):
 
     def render(self, record, table, value, bound_column, **kwargs):
         self.extra_context['talk_url'] = _get_talk_overview_link(record)
-        self.extra_context['event_profiles'] = table.event_profiles
         return super().render(record, table, value, bound_column, **kwargs)
 
 
@@ -55,10 +52,6 @@ class MissingSpeakersTable(django_tables2.Table):
         model = TalkSlot
         fields = ('track', 'submission', 'speakers', 'start', 'room')
         order_by = 'start'
-
-    def __init__(self, *args, event_profiles, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.event_profiles = event_profiles
 
     def before_render(self, request):
         if not request.event.get_feature_flag('use_tracks'):
@@ -123,7 +116,8 @@ class TechRiderTable(django_tables2.Table):
 class CareMessageTable(django_tables2.Table):
 
     speaker = django_tables2.Column(
-        accessor='speaker__name'
+        accessor='speaker',
+        order_by=('speaker__name', 'speaker__user__name')
     )
     text = django_tables2.TemplateColumn(
         accessor='text',
@@ -154,6 +148,9 @@ class CareMessageTable(django_tables2.Table):
         super().__init__(*args, **kwargs)
         self.speaker_talks = speaker_talks
         self.speaker_first_slots = speaker_first_slots
+
+    def render_speaker(self, value):
+        return value.get_display_name()
 
     def render_talks(self, record):
         def get_link(talk):

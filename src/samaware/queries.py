@@ -17,7 +17,7 @@ def get_all_speakers(event):
     accepted_submissions = event.submissions.filter(
         Q(state__in=SubmissionStates.accepted_states) | Q(pending_state__in=SubmissionStates.accepted_states)
     )
-    profiles = SpeakerProfile.objects.filter(user__submissions__in=accepted_submissions)
+    profiles = SpeakerProfile.objects.filter(submissions__in=accepted_submissions)
 
     return profiles.distinct()
 
@@ -37,8 +37,7 @@ def get_slots_missing_speakers(event, timeframe=None):
     a specified timeframe from now.
     """
 
-    unarrived_speakers = SpeakerProfile.objects.filter(event=event,
-                                                       has_arrived=False).values_list('user', flat=True)
+    unarrived_speakers = SpeakerProfile.objects.filter(event=event, has_arrived=False)
     slots = event.wip_schedule.talks.filter(submission__speakers__in=unarrived_speakers,
                                             submission__state__in=SubmissionStates.accepted_states)
     slots = slots.distinct()
@@ -88,8 +87,8 @@ def get_unreleased_changes_for_submission(submission):
 
 def talks_for_speakers(speakers, event):
     """
-    Given an iterable of speakers (Users), returns a dict with the talks (Submissions) from an event's
-    current WiP Schedule per speaker.
+    Given an iterable of speakers (SpeakerProfiles), returns a dict with the talks (Submissions) from an
+    event's current WiP Schedule per speaker.
     """
 
     slots = event.wip_schedule.talks.select_related('submission').prefetch_related('submission__speakers')
@@ -101,8 +100,9 @@ def talks_for_speakers(speakers, event):
 
 def first_slot_for_speakers(speakers, event):
     """
-    Given an iterable of speakers (Users), returns a dict with the first talk TalkSlot from an event's
-    current WiP Schedule per speaker. The first TalkSlot is the one scheduled for the earliest start time.
+    Given an iterable of speakers (SpeakerProfiles), returns a dict with the first talk TalkSlot from an
+    event's current WiP Schedule per speaker. The first TalkSlot is the one scheduled for the earliest start
+    time.
     """
 
     slots = event.wip_schedule.talks.order_by('start').select_related('submission') \
@@ -112,10 +112,10 @@ def first_slot_for_speakers(speakers, event):
     for speaker in speakers}
 
 
-def get_talks_in_other_events(user, event):
+def get_talks_in_other_events(speaker, event):
     """
-    Returns a list of accepted Submissions where the given User is among the speakers, across all public
-    Events from the current pretalx instance.
+    Returns a list of accepted Submissions where the User of the given SpeakerProfile is among the speakers,
+    across all public Events from the current pretalx instance.
     To avoid having to deal with permissions on the other Events, we limit ourselves to talks that are
     visible in a published Schedule.
     """
@@ -132,7 +132,7 @@ def get_talks_in_other_events(user, event):
 
     with scopes_disabled():
         submissions = AllEventsSubmission.objects.filter(
-            speakers=user, state__in=SubmissionStates.accepted_states, event__is_public=True
+            speakers__user=speaker.user, state__in=SubmissionStates.accepted_states, event__is_public=True
         ).exclude(event=event).order_by('-created').select_related('event')
 
         # Check if submissions is really contained in the latest published Schedule: There might be no

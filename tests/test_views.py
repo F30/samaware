@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.test import Client, modify_settings
 from django.urls import reverse
 from django_scopes import scope
+from pretalx.person.models import SpeakerProfile
 from pretalx.person.models.user import User
 from pretalx.schedule.models import TalkSlot
 from pretalx.submission.models import Submission, SubmissionStates
@@ -53,9 +54,6 @@ class TalkOverviewTest(ViewsTestCase):
         'remove': 'django_minify_html.middleware.MinifyHtmlMiddleware'
     })
     def test_overview(self):
-        with scope(event=self.event):
-            profile = self.speaker.event_profile(self.event)
-
         response = self.client.get(self.path)
 
         self.assertEqual(response.status_code, 200)
@@ -63,8 +61,6 @@ class TalkOverviewTest(ViewsTestCase):
         self.assertTrue(response.context['submission_is_confirmed'])
         self.assertEqual(len(response.context['submission_unreleased_changes']), 0)
         self.assertEqual(len(response.context['submission_wip_slots']), 1)
-        self.assertEqual(len(response.context['speaker_profiles']), 1)
-        self.assertEqual(response.context['speaker_profiles'][self.speaker], profile)
         self.assertEqual(len(response.context['other_event_talks'][self.speaker]), 0)
 
         self.assertContains(response, 'Being streamed/recorded')
@@ -117,27 +113,26 @@ class MissingSpeakersListTest(ViewsTestCase):
         response = self.client.get(self.path)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['slots']), 5)
-
         with scope(event=self.event):
-            for slot in response.context['slots']:
-                for user in slot.submission.speakers.all():
-                    self.assertIn(user, response.context['event_profiles'])
+            self.assertEqual(len(response.context['slots']), 5)
 
-                for profile in slot.submission.speaker_profiles:
+            for slot in response.context['slots']:
+                for profile in slot.submission.speakers.all():
                     profile.has_arrived = True
                     profile.save()
 
         response = self.client.get(self.path)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['slots']), 0)
+        with scope(event=self.event):
+            self.assertEqual(len(response.context['slots']), 0)
 
     def test_upcoming_on(self):
         response = self.client.get(self.path + '?upcoming=on')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['slots']), 2)
+        with scope(event=self.event):
+            self.assertEqual(len(response.context['slots']), 2)
 
 
 class NoRecordingListTest(ViewsTestCase):
@@ -276,8 +271,11 @@ class TechRiderTest(ViewsTestCase):
     def test_no_permission(self):
         rider = self.add_rider()
 
+        with scope(event=self.event):
+            speaker_user = self.submission.speakers.first().user
+
         self.client.logout()
-        self.client.force_login(self.submission.speakers.first())
+        self.client.force_login(speaker_user)
 
         path = reverse('plugins:samaware:tech_rider_update', kwargs={'event': self.event.slug,
                                                                      'pk': rider.pk})
@@ -327,7 +325,7 @@ class CareMessageTest(ViewsTestCase):
         self.add_message()
 
         with scope(event=self.event):
-            speaker_2 = User.objects.get(id=5)
+            speaker_2 = SpeakerProfile.objects.get(id=4)
             message_2 = SpeakerCareMessage(event=self.event, author=self.admin, speaker=speaker_2,
                                          text='Another very important announcement.')
             message_2.save()
@@ -440,10 +438,6 @@ class SearchFragmentTest(ViewsTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context['slots']), 5)
-
-        for slot in response.context['slots']:
-            for user in slot.submission.speakers.all():
-                self.assertIn(user, response.context['event_profiles'])
 
     def test_submission_query(self):
         response = self.client.get(self.path + '?query=ReCiPrOcAl')

@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.core.cache import cache
 from django_scopes import scope, scopes_disabled
 from pretalx.event.models import Event
 from pretalx.person.models import SpeakerProfile
@@ -52,7 +53,7 @@ class QueriesTest(SamawareTestCase):
         self.assertEqual(len(slots), 2)
 
         with scope(event=self.event):
-            for speaker in slots[0].submission.speaker_profiles:
+            for speaker in slots[0].submission.speakers.all():
                 speaker.has_arrived = True
                 speaker.save()
 
@@ -68,9 +69,10 @@ class QueriesTest(SamawareTestCase):
 
         with scope(event=self.event):
             for slot in slots:
-                if len(slot.submission.speaker_profiles) == 1:
-                    slot.submission.speaker_profiles[0].has_arrived = True
-                    slot.submission.speaker_profiles[0].save()
+                if slot.submission.speakers.count() == 1:
+                    speaker = slot.submission.speakers.first()
+                    speaker.has_arrived = True
+                    speaker.save()
 
             slots = queries.get_slots_missing_speakers(self.event)
 
@@ -79,7 +81,7 @@ class QueriesTest(SamawareTestCase):
         with scope(event=self.event):
             changes_count = 0
 
-            for speaker in slots[0].submission.speaker_profiles:
+            for speaker in slots[0].submission.speakers.all():
                 if not speaker.has_arrived:
                     speaker.has_arrived = True
                     speaker.save()
@@ -104,8 +106,8 @@ class QueriesTest(SamawareTestCase):
 
     def test_talks_for_speakers(self):
         with scope(event=self.event):
-            kelly = SpeakerProfile.objects.get(id=1).user
-            adam = SpeakerProfile.objects.get(id=4).user
+            kelly = SpeakerProfile.objects.get(id=1)
+            adam = SpeakerProfile.objects.get(id=4)
             talks = queries.talks_for_speakers([kelly, adam], self.event)
 
         self.assertEqual(len(talks), 2)
@@ -115,8 +117,8 @@ class QueriesTest(SamawareTestCase):
 
     def test_first_slot_for_speakers(self):
         with scope(event=self.event):
-            kelly = SpeakerProfile.objects.get(id=1).user
-            adam = SpeakerProfile.objects.get(id=4).user
+            kelly = SpeakerProfile.objects.get(id=1)
+            adam = SpeakerProfile.objects.get(id=4)
             slots = queries.first_slot_for_speakers([kelly, adam], self.event)
 
         self.assertEqual(len(slots), 2)
@@ -181,6 +183,9 @@ class UnreleasedChangesTest(SamawareTestCase):
             slot_1.end, slot_2.end = slot_2.end, slot_1.end
             slot_1.save()
             slot_2.save()
+
+            # Schedule changes are cached by pretalx, so drop the result computed above
+            cache.clear()
 
             # Do new queries to re-evaluate all cached properties down the member hierarchy
             submission_1 = Submission.objects.get(id=1, event=self.event)

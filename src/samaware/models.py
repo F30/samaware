@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from django_scopes import ScopedManager
 from pretalx.common.text.phrases import phrases
 from pretalx.event.models import Event
-from pretalx.person.models import User
+from pretalx.person.models import SpeakerProfile, User
 from pretalx.schedule.models import TalkSlot
 from pretalx.submission.models import Submission
 
@@ -73,8 +73,8 @@ class SpeakerCareMessage(models.Model):
     """
 
     event = models.ForeignKey(Event, related_name='speaker_care_messages', on_delete=models.CASCADE)
-    speaker = models.ForeignKey(User, verbose_name=_('Speaker'), related_name='speaker_care_messages',
-                                on_delete=models.CASCADE)
+    speaker = models.ForeignKey(SpeakerProfile, verbose_name=_('Speaker'),
+                                related_name='speaker_care_messages', on_delete=models.CASCADE)
     text = models.TextField(_('Text'))
     author = models.ForeignKey(User, verbose_name=_('Author'), null=True,
                                related_name='authored_care_messages', on_delete=models.SET_NULL)

@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: install pretalx release
-        run: pip install pretalx==2025.2.2
+        run: pip install pretalx==2026.2.1
       - run: pip install -e .[dev]
       - name: Get vendored dependencies
         run: |

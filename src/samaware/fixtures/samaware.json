@@ -59,8 +59,8 @@
     "custom_css": "",
     "logo": "",
     "header_image": "",
-    "locale_array": "en",
-    "content_locale_array": "en",
+    "locales": ["en"],
+    "content_locales": ["en"],
     "locale": "en",
     "landing_page_text": "{\"en\": \"# Welcome to SamAwareCon!\\r\\n\\r\\We will be presenting the recent developments around our Pretalx plugin.\\r\\n\\r\\nThis event exists for testing purposes only. It is a demo, and it is only a demo.\"}",
     "featured_sessions_text": "{}",
@@ -84,6 +84,8 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "user": 2,
+    "name": "Kelly Gutierrez",
+    "code": "VX7BFD",
     "event": 1,
     "biography": "Thousand guy born matter system hard plant music. Natural need side central whether. What coach have much million care. Well inside contain Mrs.\n\nStart them PM sense. Relationship local ask.\nSpeech herself today final matter analysis. Two start former our good my up bag.",
     "has_arrived": false
@@ -96,6 +98,8 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "user": 3,
+    "name": "Tammy Wong",
+    "code": "8XQ83W",
     "event": 1,
     "biography": "Arm stop fact fly bar song process.\nThat successful senior strong why report mission nor. Make past join. Accept so avoid camera.\n\nAgainst ground least building would major friend. Choose drug term attorney.",
     "has_arrived": false
@@ -108,6 +112,8 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "user": 4,
+    "name": "Hayden Warner",
+    "code": "YMHFKP",
     "event": 1,
     "biography": "Soon once information nothing. Since agency one clearly a force. Record opportunity black their. Traditional see happen possible seem be.\n\nOwner per along detail beautiful simple research. Short pattern smile far.\nTheir marriage interesting institution feel prevent. Purpose shoulder eight use.",
     "has_arrived": false
@@ -120,6 +126,8 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "user": 5,
+    "name": "Adam Kline",
+    "code": "AY9ALF",
     "event": 1,
     "biography": "Wind research spend change. Sea serve near ground tell direction huge. Around color may challenge.\nLevel into road will. Team daughter by board put long human. Line defense move.\n\nBest herself per state. Break rather PM. There ok future box one paper address democratic. Impact treatment section.\nTravel without this hour answer land. Popular dream notice college foot sport.",
     "has_arrived": false
@@ -132,6 +140,8 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "user": 6,
+    "name": "Richard Khan",
+    "code": "MPPGKN",
     "event": 1,
     "biography": "Place show prepare two industry many shake. Father choice his air house.\nAvoid another how just. At recent red focus argue create. Growth allow relationship everyone.\n\nListen nor thought business risk start. Whether carry note pay study. Nothing plan respond network process perform. State teach most.",
     "has_arrived": false
@@ -144,6 +154,8 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "user": 7,
+    "name": "Donna Bailey",
+    "code": "MDHFTU",
     "event": 1,
     "biography": "Strong individual they popular include sport study. Carry number out. Parent easy strong nothing.\nGround happen too admit future week.\n\nSuccess continue peace open. Buy hand natural interest.\nBook always rather say can. Through throw can reflect night turn.",
     "has_arrived": false
@@ -156,6 +168,8 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "user": 8,
+    "name": "Taylor Gregory",
+    "code": "ZC9Y8U",
     "event": 1,
     "biography": "Art factor matter sell church a. Direction fast talk lawyer budget.\nPersonal be must pattern will. Condition tonight defense conference ball wrong.\n\nPut station general against thank analysis. Always family fear minute whom beat either. Sign live individual skin environmental hope begin.",
     "has_arrived": false
@@ -165,6 +179,7 @@
   "model": "person.user",
   "pk": 1,
   "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
     "password": "argon2$argon2id$v=19$m=102400,t=2,p=8$WFRhdVM4aXJjUnNtclkxRmVlc0s3ZA$/rjCMxFq2fCQLzxaivSSXPpR9FlR5nm2MwEf8sv1pzE",
     "last_login": "2024-11-29T20:00:00.000Z",
     "code": "JLB99Y",
@@ -177,10 +192,6 @@
     "is_superuser": false,
     "locale": "en",
     "timezone": "UTC",
-    "avatar": "",
-    "avatar_thumbnail": "",
-    "avatar_thumbnail_tiny": "",
-    "get_gravatar": false,
     "pw_reset_token": null,
     "pw_reset_time": null,
     "groups": [],
@@ -191,6 +202,7 @@
   "model": "person.user",
   "pk": 2,
   "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
     "password": "!1FD0gJ7vrA1KGSyBlHuH1HC3iPP9OyN52QKWhPTi",
     "last_login": null,
     "code": "VX7BFD",
@@ -203,10 +215,6 @@
     "is_superuser": false,
     "locale": "en",
     "timezone": "Europe/Berlin",
-    "avatar": "",
-    "avatar_thumbnail": "",
-    "avatar_thumbnail_tiny": "",
-    "get_gravatar": false,
     "pw_reset_token": null,
     "pw_reset_time": null,
     "groups": [],
@@ -217,6 +225,7 @@
   "model": "person.user",
   "pk": 3,
   "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
     "password": "!JQeWd83iwjcfpJuNCvlfhktqSGMXYhmO0zqNzNM6",
     "last_login": null,
     "code": "8XQ83W",
@@ -229,10 +238,6 @@
     "is_superuser": false,
     "locale": "en",
     "timezone": "Europe/Berlin",
-    "avatar": "",
-    "avatar_thumbnail": "",
-    "avatar_thumbnail_tiny": "",
-    "get_gravatar": false,
     "pw_reset_token": null,
     "pw_reset_time": null,
     "groups": [],
@@ -243,6 +248,7 @@
   "model": "person.user",
   "pk": 4,
   "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
     "password": "!gQuWtmN33u41faGgzCeFzCNtFBV0P0mFV0avVLAS",
     "last_login": null,
     "code": "YMHFKP",
@@ -255,10 +261,6 @@
     "is_superuser": false,
     "locale": "en",
     "timezone": "Europe/Berlin",
-    "avatar": "",
-    "avatar_thumbnail": "",
-    "avatar_thumbnail_tiny": "",
-    "get_gravatar": false,
     "pw_reset_token": null,
     "pw_reset_time": null,
     "groups": [],
@@ -269,6 +271,7 @@
   "model": "person.user",
   "pk": 5,
   "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
     "password": "!uzAEh9KlvycZPkAEivTKiC69ZmNrvFSFQfGrfGRu",
     "last_login": null,
     "code": "AY9ALF",
@@ -281,10 +284,6 @@
     "is_superuser": false,
     "locale": "en",
     "timezone": "Europe/Berlin",
-    "avatar": "",
-    "avatar_thumbnail": "",
-    "avatar_thumbnail_tiny": "",
-    "get_gravatar": false,
     "pw_reset_token": null,
     "pw_reset_time": null,
     "groups": [],
@@ -295,6 +294,7 @@
   "model": "person.user",
   "pk": 6,
   "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
     "password": "!F8v0DYjgMKQQMRc4bpW5ZuGQxqrLsoHdqPEneTPM",
     "last_login": null,
     "code": "MPPGKN",
@@ -307,10 +307,6 @@
     "is_superuser": false,
     "locale": "en",
     "timezone": "Europe/Berlin",
-    "avatar": "",
-    "avatar_thumbnail": "",
-    "avatar_thumbnail_tiny": "",
-    "get_gravatar": false,
     "pw_reset_token": null,
     "pw_reset_time": null,
     "groups": [],
@@ -321,6 +317,7 @@
   "model": "person.user",
   "pk": 7,
   "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
     "password": "!vvfOlFM4HUcztaEiU0cEv6urGOwK3flS1SMtPXU3",
     "last_login": null,
     "code": "MDHFTU",
@@ -333,10 +330,6 @@
     "is_superuser": false,
     "locale": "en",
     "timezone": "Europe/Berlin",
-    "avatar": "",
-    "avatar_thumbnail": "",
-    "avatar_thumbnail_tiny": "",
-    "get_gravatar": false,
     "pw_reset_token": null,
     "pw_reset_time": null,
     "groups": [],
@@ -347,6 +340,7 @@
   "model": "person.user",
   "pk": 8,
   "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
     "password": "!6ONLLjuElMoWWZQzIFLel1swBo7RKdx5bA4PZ1FO",
     "last_login": null,
     "code": "ZC9Y8U",
@@ -359,10 +353,6 @@
     "is_superuser": false,
     "locale": "en",
     "timezone": "Europe/Berlin",
-    "avatar": "",
-    "avatar_thumbnail": "",
-    "avatar_thumbnail_tiny": "",
-    "get_gravatar": false,
     "pw_reset_token": null,
     "pw_reset_time": null,
     "groups": [],
@@ -701,9 +691,8 @@
     "invitation_token": "7AFGTBQDDD99VT7Y8ESF7L79W8JLA9PH",
     "access_code": null,
     "review_code": "GMJ9TU7UQUBVXTUPYXZLMT3ZUFVDDWTT",
-    "anonymised_data": "{}",
     "speakers": [
-      2
+      1
     ],
     "tags": [],
     "assigned_reviewers": []
@@ -735,9 +724,8 @@
     "invitation_token": "XV7JMCVRMSSKTZ9ALNNZFHYTEHDDHGJC",
     "access_code": null,
     "review_code": "UNKCEJK7VKS3XKG78KTGY8YVWNDWKKBN",
-    "anonymised_data": "{}",
     "speakers": [
-      3
+      2
     ],
     "tags": [],
     "assigned_reviewers": []
@@ -769,9 +757,8 @@
     "invitation_token": "7VE8DRSJTYGGXFGA8FDDCCFNRBLTRUTF",
     "access_code": null,
     "review_code": "YNU7SP8MM938AJM3CMATJYEXCJYMFSST",
-    "anonymised_data": "{}",
     "speakers": [
-      4
+      3
     ],
     "tags": [],
     "assigned_reviewers": []
@@ -803,9 +790,8 @@
     "invitation_token": "TGZ3ATWEFEHZ9UU7ZJS9DXWMVR9SLYEP",
     "access_code": null,
     "review_code": "MU8A7X7GV8FLBVQP9RPZ7MHSQ7QGA9VU",
-    "anonymised_data": "{}",
     "speakers": [
-      5
+      4
     ],
     "tags": [],
     "assigned_reviewers": []
@@ -837,10 +823,9 @@
     "invitation_token": "PJCRLV9YRHZ8MEQAL3GCXUMND3PNGE7F",
     "access_code": null,
     "review_code": "CBRQ9LTGSWXG7LYWTEYDBY8W9NXFHATM",
-    "anonymised_data": "{}",
     "speakers": [
-      5,
-      6
+      4,
+      5
     ],
     "tags": [],
     "assigned_reviewers": []
@@ -872,9 +857,8 @@
     "invitation_token": "RKGJTP9KRY7CCL7AGVVESMXZ3LFY7K7Q",
     "access_code": null,
     "review_code": "FKADPJQERZQWQFHUCGPEWWSMKJQYKBND",
-    "anonymised_data": "{}",
     "speakers": [
-      7
+      6
     ],
     "tags": [],
     "assigned_reviewers": []
@@ -906,9 +890,8 @@
     "invitation_token": "9JR8NM7JQBFY3KMF8J7SNZ9SABA7PS9J",
     "access_code": null,
     "review_code": "BWRZVUC8NQ7LZPX3CNEGUZKNAWQ3QCKC",
-    "anonymised_data": "{}",
     "speakers": [
-      8
+      7
     ],
     "tags": [],
     "assigned_reviewers": []

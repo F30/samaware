@@ -77,7 +77,7 @@
 <div class="alert alert-warning" role="alert">
     <div class="w-100">
         <div class="d-flex align-items-start justify-content-between">
-            <p>{% blocktranslate trimmed with speaker_name=message.speaker.name %}
+            <p>{% blocktranslate trimmed with speaker_name=message.speaker.get_display_name %}
                 <strong>Speaker Care Message available</strong> regarding {{ speaker_name }}:
             {% endblocktranslate %}</p>
 
@@ -164,18 +164,17 @@
 
     <div class="col-md-6">
         {% for speaker in submission.speakers.all %}
-        {% with speaker_profile=speaker_profiles|get_item:speaker %}
         <div class="card samaware-card">
             <div class="card-body">
                 <div class="d-flex align-items-start">
-                    <h2>{{ speaker.name }}</h2>
+                    <h2>{{ speaker.get_display_name }}</h2>
 
                     <details class="dropdown mt-3 ml-auto" role="menu" aria-haspopup="menu">
                         <summary class="btn btn-outline-info">
                             <i class="fa fa-caret-down" title="{% translate 'Open dropdown' %}"></i>
                         </summary>
                         <div class="dropdown-content dropdown-front dropdown-content-sw">
-                            <a href="{{ speaker_profile.orga_urls.base }}" class="dropdown-item" role="menuitem">
+                            <a href="{{ speaker.orga_urls.base }}" class="dropdown-item" role="menuitem">
                                 <i class="fa fa-address-card" aria-hidden="true"></i>
                                 {% translate 'Edit Speaker' %}
                             </a>
@@ -188,12 +187,12 @@
                 </div>
 
                 <h3>{% translate 'Contact' %}</h3>
-                <a href="mailto:{{ speaker.email }}">{{ speaker.email }}</a>
+                <a href="mailto:{{ speaker.user.email }}">{{ speaker.user.email }}</a>
 
                 <h3>{% translate 'Attendance' %}</h3>
                 <form action="{% url 'orga:speakers.arrived' event=submission.event.slug code=speaker.code %}" method="POST" class="samaware-arrived-form">
                     {% csrf_token %}
-                    {% if speaker_profile.has_arrived %}
+                    {% if speaker.has_arrived %}
                     <button type="submit" class="samaware-btn btn btn-sm btn-info d-none">{% translate 'Mark as arrived' %}</button>
                     <button type="submit" class="samaware-btn btn btn-sm btn-success">{% blocktranslate %}Mark as <strong>not</strong> arrived{% endblocktranslate %}</button>
                     {% else %}
@@ -202,10 +201,10 @@
                     {% endif %}
                 </form>
 
-                {% if speaker_profile.talks|length > 1 %}
+                {% if speaker.talks|length > 1 %}
                 <h3>{% translate 'Other talks in this event' %}</h3>
                 <ul class="list-plain">
-                    {% for talk in speaker_profile.talks %}
+                    {% for talk in speaker.talks %}
                     {% if not talk.code == submission.code %}
                     <li><a href="{% url 'plugins:samaware:talk_overview' event=talk.event.slug code=talk.code %}">{{ talk.title }}</a></li>
                     {% endif %}
@@ -224,11 +223,10 @@
                 {% endif %}
                 {% endwith %}
 
-                {% html_signal 'samaware.signals.speaker_html' sender=request.event request=request user=speaker %}
+                {% html_signal 'samaware.signals.speaker_html' sender=request.event request=request user=speaker.user speaker=speaker %}
 
             </div>
         </div>
-        {% endwith %}
         {% endfor %}
     </div>
 </div>

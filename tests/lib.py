@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.db.models import Min
 from django.test import TestCase
 from django.utils import timezone
@@ -21,6 +22,10 @@ class SamawareTestCase(TestCase):
 
     def setUp(self):
         super().setUp()
+
+        # Prevent pretalx's caching from interfering with our tests
+        cache.clear()
+        self.addCleanup(cache.clear)
 
         with scopes_disabled():
             self.event = Event.objects.get()

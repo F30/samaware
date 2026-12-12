@@ -13,6 +13,12 @@ class SubmissionChoiceField(SafeModelChoiceField):
         return obj.title
 
 
+class SpeakerChoiceField(SafeModelChoiceField):
+
+    def label_from_instance(self, obj):
+        return obj.get_display_name()
+
+
 class UpcomingFilter(forms.Form):
 
     # Restore Django's default renderer, which gets overwritten globally by pretalx
@@ -64,6 +70,9 @@ class CareMessageForm(forms.ModelForm):
     class Meta:
         model = SpeakerCareMessage
         fields = ['speaker', 'text']
+        field_classes = {
+            'speaker': SpeakerChoiceField,
+        }
         widgets = {'speaker': EnhancedSelect()}
 
     def __init__(self, *args, **kwargs):

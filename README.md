@@ -21,7 +21,7 @@ SamAware enhances the pretalx orga interface with these features:
 
 ## Installation
 
-SamAware requires at least pretalx version 2025.2.
+SamAware requires at least pretalx version 2026.2.
 It is available from PyPI and gets installed like any other pretalx plugin.
 First, install the package into your pretalx installation's Python environment:
 
