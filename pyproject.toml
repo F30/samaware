@@ -20,7 +20,7 @@ classifiers = [
   "Framework :: Django",
   "Topic :: Internet :: WWW/HTTP :: Dynamic Content"
 ]
-requires-python = ">= 3.10"
+requires-python = ">= 3.13"
 dependencies = ["django-context-decorator", "django-csp>=4.0", "django-scopes", "django-tables2"]
 
 [project.optional-dependencies]

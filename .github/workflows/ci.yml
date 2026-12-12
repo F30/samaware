@@ -20,7 +20,7 @@ jobs:
   test_legacy:
     name: Test with known-good pretalx release and minimal supported Python
     runs-on: ubuntu-latest
-    container: python:3.10-bookworm
+    container: python:3.13-bookworm
     permissions:
       # Required for "EnricoMi/publish-unit-test-result-action"
       checks: write
@@ -56,7 +56,7 @@ jobs:
   test_head:
     name: Test with current pretalx HEAD and recent Python
     runs-on: ubuntu-latest
-    container: python:3.14-bookworm
+    container: python:3.15-bookworm
     permissions:
       checks: write
     steps:
