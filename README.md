@@ -57,6 +57,10 @@ members = ["pretalx", "samaware"]
 
 [tool.uv.sources]
 pretalx = { workspace = true }
+
+[tool.uv]
+# Dependency cooldown, optional
+exclude-newer = "3 days"
 ```
 
 Then install both into a shared environment **from that parent directory**:
