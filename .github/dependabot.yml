@@ -1,0 +1,29 @@
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    # Keep the existing style of version specifiers, but bump the versions (e.g. `~=1.2.0` to `~=1.3.0`)
+    versioning-strategy: increase
+    ignore:
+      # Gets updated manually, as it requires checking compatibility
+      - dependency-name: pretalx
+    groups:
+      python:
+        patterns: ["*"]
+    assignees: [F30]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      github-actions:
+        patterns: ["*"]
+    assignees: [F30]
