@@ -296,6 +296,73 @@ class TechRiderTest(ViewsTestCase):
         self.assertEqual(response.status_code, 404)
 
 
+class OrgaPageButtonTest(ViewsTestCase):
+    def talk_overview_url(self, submission):
+        return reverse(
+            'plugins:samaware:talk_overview',
+            kwargs={'event': self.event.slug, 'code': submission.code},
+        )
+
+    def test_submission_page(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(id=1, event=self.event)
+
+        path = reverse(
+            'orga:submissions.content.view',
+            kwargs={'event': self.event.slug, 'code': submission.code},
+        )
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.talk_overview_url(submission))
+        self.assertContains(response, 'Show in SamAware')
+
+    def test_rejected_submission(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(id=7, event=self.event)
+
+        path = reverse(
+            'orga:submissions.content.view',
+            kwargs={'event': self.event.slug, 'code': submission.code},
+        )
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Show in SamAware')
+
+    def test_speaker_single_talk(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(id=1, event=self.event)
+            speaker = submission.speakers.first()
+
+        path = reverse('orga:speakers.view', kwargs={'event': self.event.slug, 'code': speaker.code})
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.talk_overview_url(submission))
+        self.assertNotContains(response, 'dropdown-content-sw')
+
+    def test_speaker_multiple_talks(self):
+        with scope(event=self.event):
+            submissions = list(Submission.objects.filter(id__in=(4, 5), event=self.event).order_by('id'))
+            speaker = submissions[0].speakers.first()
+
+        path = reverse('orga:speakers.view', kwargs={'event': self.event.slug, 'code': speaker.code})
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'dropdown-content-sw')
+        for submission in submissions:
+            self.assertContains(response, self.talk_overview_url(submission))
+
+    def test_unrelated_page(self):
+        path = reverse('orga:submissions.list', kwargs={'event': self.event.slug})
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Show in SamAware')
+
+
 class CareMessageTest(ViewsTestCase):
     def setUp(self):
         super().setUp()

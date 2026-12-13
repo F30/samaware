@@ -28,7 +28,7 @@ All backend code is written in Python with Django, the frontend uses a typical w
   - Pros: Simpler implementation, more consistency
   - Cons: Tighter coupling, persistent need to adapt to changes in pretalx
 - Server-side rendering is preferred in most cases, interactive elements use htmx.
-- Frontend code reuses pretalx's style and CSS classes.
+- Frontend code reuses pretalx's style, UI components, and CSS classes.
 
 ## Coding Style
 ### Python
@@ -47,6 +47,12 @@ All backend code is written in Python with Django, the frontend uses a typical w
   - The project uses automatic formatting (Black-style) using Ruff. Invoke the auto-formatter using: `make format`
   - We also use Ruff for linting and the ty type checker for cross-file analysis of signatures, imports, etc., even without type hints in our code base. Invoke both using: `make lint`
   - The formatter and linter configs may provide additional guidance on the preferred styles and are contained in `pyproject.toml`.
+
+### HTML
+- Indent with 4 spaces.
+- Indentation follows the HTML structure, the Django templating structure does **not** result in additional indentation.
+- Aim for a line line length of 109 characters plus newline, but don't enforce it strictly: If the HTML tags take up more space, that is fine.
+- Use self-closing tags (XHTML style, e.g. `<img src="..." />`).
 
 ### Markdown
 - Use one line per sentence for nice diffs.
@@ -76,4 +82,7 @@ All backend code is written in Python with Django, the frontend uses a typical w
 (At least) at the end of each change, you must:
 
 1. Run code formatting (`make format`) and linting (`make lint`)
-2. Run tests (`make test`)
+2. After touching frontend code: Use the best browser or HTTP tools you have available to verify appearance and functionality.
+   - You are able to launch a dev server yourself using: `make run`
+   - You may create an additional user to log in as using: `DJANGO_SETTINGS_MODULE=pretalx.settings uv run django-admin createsuperuser`
+3. Run tests (`make test`)

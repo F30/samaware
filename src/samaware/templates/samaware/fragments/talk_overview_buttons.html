@@ -1,0 +1,25 @@
+{% load i18n static %}
+
+<div class="d-flex justify-content-end mb-2">
+    {% if talks|length == 1 %}
+    {% for talk in talks %}
+    <a class="btn btn-outline-info d-inline-flex align-items-center" href="{% url 'plugins:samaware:talk_overview' event=request.event.slug code=talk.code %}">
+        <img src="{% static 'samaware/samovar.svg' %}" width="16" height="16" alt="{% translate 'Stylized black and white icon of a Samovar tea pot' }" class="mr-1" />
+            {% translate 'Show in SamAware' %}
+    </a>
+    {% endfor %}
+    {% else %}
+    <details class="dropdown" aria-haspopup="menu" role="menu">
+        <summary class="btn btn-outline-info font-text d-inline-flex align-items-center">
+            <img src="{% static 'samaware/samovar.svg' %}" width="16" height="16" alt="{% translate 'Stylized black and white icon of a Samovar tea pot' }" class="mr-1" />
+            {% translate 'Show in SamAware' %}
+            <i class="fa fa-caret-down"></i>
+        </summary>
+        <div class="dropdown-content dropdown-content-sw">
+            {% for talk in talks %}
+            <a class="dropdown-item" role="menuitem" href="{% url 'plugins:samaware:talk_overview' event=request.event.slug code=talk.code %}">{{ quotation_open }}{{ talk.title }}{{ quotation_close }}</a>
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
+</div>

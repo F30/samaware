@@ -7,6 +7,17 @@ from pretalx.person.models import SpeakerProfile
 from pretalx.submission.models.submission import Submission, SubmissionManager, SubmissionStates
 
 
+def get_accepted_submissions(event):
+    """
+    Returns accepted Submissions, approximating those in the WiP Schedule, but without looking at schedules.
+    This follows pretalx's `update_talk_slots()` behavior.
+    """
+
+    return event.submissions.filter(
+        Q(state__in=SubmissionStates.accepted_states) | Q(pending_state__in=SubmissionStates.accepted_states)
+    )
+
+
 def get_all_speakers(event):
     """
     Returns the SpeakerProfiles of all users who have an accepted talk in the current event.
@@ -14,10 +25,7 @@ def get_all_speakers(event):
     released schedule, whereas this considers the current submission states.
     """
 
-    accepted_submissions = event.submissions.filter(
-        Q(state__in=SubmissionStates.accepted_states) | Q(pending_state__in=SubmissionStates.accepted_states)
-    )
-    profiles = SpeakerProfile.objects.filter(submissions__in=accepted_submissions)
+    profiles = SpeakerProfile.objects.filter(submissions__in=get_accepted_submissions(event))
 
     return profiles.distinct()
 

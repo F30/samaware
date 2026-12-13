@@ -7,12 +7,12 @@ from pretalx.orga.signals import html_above_orga_page, nav_event, submission_for
 
 import samaware
 
-from . import forms
+from . import forms, queries
 
 speaker_html = EventPluginSignal()
 submission_html = EventPluginSignal()
 
-# Orga pages showing the Speaker Care Messages of the Speakers they are about
+# Orga pages showing SamAware information on the Speakers and Submissions they are about
 SPEAKER_URL_NAME = 'speakers.view'
 SUBMISSION_URL_NAMES = (
     'submissions.content.view',
@@ -72,12 +72,12 @@ def navbar_info(sender, request, **kwargs):  # noqa: ARG001
     ]
 
 
-@receiver(html_above_orga_page, dispatch_uid='samaware_care_messages')
-def care_messages_above_orga_page(sender, request, **kwargs):  # noqa: ARG001
+@receiver(html_above_orga_page, dispatch_uid='samaware_above_orga_page')
+def samaware_above_orga_page(sender, request, **kwargs):  # noqa: ARG001
     """
-    Show Speaker Care Messages on pretalx's own Speaker and Submission pages.
+    Show Talk Overview buttons followed by Speaker Care Messages on pretalx's own pages.
 
-    Only the Speaker detail page and the tabs of the Submission page are considered, so the messages do not
+    Only the Speaker detail page and the tabs of the Submission page are considered, so these features do not
     appear twice on SamAware's own pages and unrelated pages stay untouched.
     """
 
@@ -88,12 +88,22 @@ def care_messages_above_orga_page(sender, request, **kwargs):  # noqa: ARG001
     if not request.user.has_perm(samaware.REQUIRED_PERMISSIONS, request.event):
         return ''
 
-    messages = request.event.speaker_care_messages.select_related('speaker', 'author')
-
-    # Filter by the URL's code instead of loading the object first, so an unknown code yields no messages
+    # Filter by the URL's code instead of loading the object first, so an unknown code yields no results
     # rather than an exception (which would break the whole page, since pretalx does not use send_robust())
     code = url.kwargs['code']
-    if url.url_name == SPEAKER_URL_NAME:
+    is_speaker_page = url.url_name == SPEAKER_URL_NAME
+    return _talk_overview_buttons_html(request, code, is_speaker_page) + _care_messages_html(
+        request, code, is_speaker_page
+    )
+
+
+def _care_messages_html(request, code, is_speaker_page):
+    """
+    Returns the matching Speaker Care Messages fragment, if any.
+    """
+
+    messages = request.event.speaker_care_messages.select_related('speaker', 'author')
+    if is_speaker_page:
         messages = messages.filter(speaker__code__iexact=code)
     else:
         messages = messages.filter(speaker__submissions__code__iexact=code)
@@ -103,6 +113,26 @@ def care_messages_above_orga_page(sender, request, **kwargs):  # noqa: ARG001
 
     return render_to_string(
         'samaware/fragments/care_messages.html', {'speaker_care_messages': messages}, request=request
+    )
+
+
+def _talk_overview_buttons_html(request, code, is_speaker_page):
+    """
+    Returns Talk Overview buttons for the matching accepted Submissions, if any.
+    """
+
+    talks = queries.get_accepted_submissions(request.event)
+    if is_speaker_page:
+        talks = talks.filter(speakers__code__iexact=code).order_by('title')
+    else:
+        talks = talks.filter(code__iexact=code)
+
+    talks = list(talks)
+    if not talks:
+        return ''
+
+    return render_to_string(
+        'samaware/fragments/talk_overview_buttons.html', {'talks': talks}, request=request
     )
 
 
