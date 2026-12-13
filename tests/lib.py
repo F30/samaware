@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.core.cache import cache
+from django.core.management import call_command
 from django.db.models import Min
 from django.test import TestCase
 from django.utils import timezone
@@ -10,7 +11,6 @@ from pretalx.schedule.models.slot import TalkSlot
 
 
 class SamawareTestCase(TestCase):
-    fixtures = ['samaware']
 
     @classmethod
     def setUpClass(cls):
@@ -18,6 +18,19 @@ class SamawareTestCase(TestCase):
         # necessary: https://github.com/raphaelm/django-scopes/blob/5ca2a14/README.md#testing
         with scopes_disabled():
             super().setUpClass()
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+
+        call_command(
+            'loaddata',
+            'samaware.json',
+            # Account for model fields that exist in one pretalx version, but not in others
+            ignorenonexistent=True,
+            skip_checks=True,
+            verbosity=0,
+        )
 
     def setUp(self):
         super().setUp()
