@@ -68,6 +68,10 @@ jobs:
       PRETALX_REDIS: redis://redis:6379/1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # Required for installing pretalx from source
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: lts/Lithium
       - name: Install pretalx from Git
         working-directory: /tmp
         run: |
