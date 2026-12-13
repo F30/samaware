@@ -9,7 +9,6 @@ SamAware was originally developed for the Speakers' Desk at [Chaos Communication
 <img src="src/samaware/static/samaware/samovar.svg" alt="Stylized black and white icon of a Samovar tea pot" width="200" />
 
 ## Features
-
 SamAware enhances the pretalx orga interface with these features:
 
 - Dashboard with at-a-glance stats on missing speakers, unreleased schedule changes, etc.
@@ -20,7 +19,6 @@ SamAware enhances the pretalx orga interface with these features:
 - Speaker Care Messages with internal information on a speaker that will be displayed prominently when accessing them or their talks
 
 ## Installation
-
 SamAware requires at least pretalx version 2026.2.
 It is available from PyPI and gets installed like any other pretalx plugin.
 First, install the package into your pretalx installation's Python environment:
@@ -38,7 +36,6 @@ You can enable it there for each Event.
 It requires no configuration.
 
 ## Development
-
 ### Dev Environment Setup
 For local development, pretalx and SamAware must be installed in the same Python environment, optionally inside a dev container.
 How to set it up depends on where pretalx itself comes from.
@@ -96,12 +93,10 @@ auto-formatting.
 Finally, open the running instance in a browser and enable SamAware in the orga interface for your demo Event under "Settings" / "Plugins" / "Features".
 
 ## Security
-
 Should you encounter any security vulnerabilities in SamAware, please report them privately.
 Use GitHub vulnerability reporting or contact Felix Dreissig directly.
 
 ## Copyright
-
 SamAware has been created by Felix Dreissig.
 
 It is released under the ISC License.
