@@ -11,10 +11,8 @@ jobs:
     container: python:3.13-bookworm
     steps:
       - uses: actions/checkout@v4
-      - name: Setup packages
-        run: |
-          pip install pretalx==2025.2.2
-          pip install -e .[dev]
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: uv sync --group pretalx
       - run: make lint
 
   test_legacy:
@@ -26,19 +24,18 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@v4
-      - name: install pretalx release
-        run: pip install pretalx==2026.2.1
-      - run: pip install -e .[dev]
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: uv sync --group pretalx
       - name: Get vendored dependencies
         run: |
           apt-get --yes update
           apt-get --yes install curl
-          ./build_vendored.py
+          uv run ./build_vendored.py
       - name: Collect assets
-        run: django-admin collectstatic --noinput
+        run: uv run django-admin collectstatic --noinput
         env:
           DJANGO_SETTINGS_MODULE: pretalx.settings
-      - run: pytest --junitxml=pytest-results.xml tests
+      - run: uv run pytest --junitxml=pytest-results.xml tests
       - name: Publish test results
         uses: EnricoMi/publish-unit-test-result-action@v2
         if: always()
@@ -68,7 +65,7 @@ jobs:
           apt-get --yes install git
           git clone https://github.com/pretalx/pretalx.git
           pip install ./pretalx
-      - run: pip install -e .[dev]
+      - run: pip install -e . --group dev
       - name: Get vendored dependencies
         run: |
           apt-get --yes install curl
@@ -98,11 +95,11 @@ jobs:
     container: python:3.13-bookworm
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - name: Install build dependencies
         run: |
           apt-get --yes update
           apt-get --yes install curl
-          pip install build
       - run: make build
       - name: Archive build results
         uses: actions/upload-artifact@v4

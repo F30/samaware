@@ -39,37 +39,52 @@ It requires no configuration.
 
 ## Development
 
-For a local development environment, set up a [Python venv](https://docs.python.org/3/library/venv.html) or use a dev container.
+### Dev Environment Setup
+For local development, pretalx and SamAware must be installed in the same Python environment, optionally inside a dev container.
+How to set it up depends on where pretalx itself comes from.
 
-pretalx itself must be installed in that environment.
-One option is to create a full development setup as described [in the pretalx docs](https://docs.pretalx.org/developer/setup/).
-Alternatively, you can get the latest pretalx release from PyPI by running:
+#### Option A: With a pretalx Release
+Clone the SamAware repo, change to that source directory, and set up an environment with the latest pretalx release from PyPI using [uv](https://docs.astral.sh/uv/):
 
-    > pip install pretalx
+    > uv sync --group pretalx
 
-In both cases, you then clone the SamAware repo, change to that source directory, and add it to your environment like this:
+#### Option B: With a pretalx Source Checkout
+Use a [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/) by cloning both the pretalx and the SamAware repos next to each other and creating a `pyproject.toml` in their shared parent directory:
 
-    > pip install -e .[dev]
+```toml
+[tool.uv.workspace]
+members = ["pretalx", "samaware"]
 
+[tool.uv.sources]
+pretalx = { workspace = true }
+```
+
+Then install both into a shared environment **from that parent directory**:
+
+    > uv sync --all-packages
+
+### Running a Development Instance
 You probably need to collect static assets and apply migrations:
 
-    > DJANGO_SETTINGS_MODULE=pretalx.settings django-admin collectstatic
-    > DJANGO_SETTINGS_MODULE=pretalx.settings django-admin migrate
+    > make src/samaware/static/samaware/vendor
+    > DJANGO_SETTINGS_MODULE=pretalx.settings uv run django-admin collectstatic
+    > DJANGO_SETTINGS_MODULE=pretalx.settings uv run django-admin migrate
 
 If not done already, initialize your pretalx dev instance through:
 
-    > DJANGO_SETTINGS_MODULE=pretalx.settings django-admin init
+    > DJANGO_SETTINGS_MODULE=pretalx.settings uv run django-admin init
+
+Note that pretalx also requires a running [Redis](https://redis.io) server (on localhost).
 
 It is useful to create a demo Event for development.
 This requires the "Faker" and "freezegun" Python packages.
 Setting it up in the "schedule" stage provides the best starting point for SamAware development:
 
-    > pip install Faker freezegun
-    > DJANGO_SETTINGS_MODULE=pretalx.settings django-admin create_test_event --stage schedule
+    > DJANGO_SETTINGS_MODULE=pretalx.settings uv run --with Faker --with freezegun django-admin create_test_event --stage schedule
 
-Now, you should be able to start the development server through:
+Now, you should be able to start the development server by running (within the SamAware source directory):
 
-    make run
+    > make run
 
 Make sure to have a look at the Makefile as it also provides useful targets for testing, linting, and
 auto-formatting.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """
-Customized build backend extending setuptools with downloading dependencies to be bundled with the package
+Customized build backend extending uv_build with downloading dependencies to be bundled with the package
 (JavaScript libraries and similar assets).
 Can also be directly called as an executable to download the dependencies.
 """
@@ -10,10 +10,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from setuptools import build_meta as _orig
+import uv_build as _orig
 
 # Expose all symbols of the original build backend
-from setuptools.build_meta import *  # noqa: F403
+from uv_build import *  # noqa: F403
 
 
 def build_sdist(sdist_directory, config_settings=None):

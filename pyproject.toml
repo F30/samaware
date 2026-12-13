@@ -1,12 +1,12 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["uv_build~=0.13.0"]
 backend-path = ["."]
 build-backend = "build_vendored"
 
 [project]
 name = "samaware"
 description = "pretalx plugin with enhanced features for speaker care during a conference"
-dynamic = ["version"]
+version = "2.1.0"
 authors = [
   {name = "Felix Dreissig", email = "f30@f30.me"},
 ]
@@ -23,8 +23,11 @@ classifiers = [
 requires-python = ">= 3.13"
 dependencies = ["django-context-decorator", "django-csp>=4.0", "django-scopes", "django-tables2"]
 
-[project.optional-dependencies]
-dev = ["build", "setuptools", "ruff", "ty", "django-stubs", "pytest", "pytest-django"]
+[dependency-groups]
+dev = ["uv_build~=0.13.0", "ruff~=0.17.0", "ty~=1.4.0", "django-stubs", "pytest", "pytest-django"]
+# Only for CI and certain development setups (e.g. option A from the README), expected to be externally
+# provided in production
+pretalx = ["pretalx~=2026.2.0"]
 
 [project.urls]
 homepage = "https://github.com/f30/samaware"
@@ -34,14 +37,9 @@ Issues = "https://github.com/f30/samaware/issues"
 [project.entry-points."pretalx.plugin"]
 samaware = "samaware:PretalxPluginMeta"
 
-[options.packages.find]
-where = "src"
-
-[tool.setuptools.package-data]
-"*" = ["*.html", "*.css", "*.js", "*.svg"]
-
-[tool.setuptools.dynamic]
-version = {attr = "samaware.__version__"}
+[tool.uv.build-backend]
+# Custom build backend wrapping uv_build, required to build a wheel from the sdist
+source-include = ["build_vendored.py"]
 
 
 [tool.ruff]

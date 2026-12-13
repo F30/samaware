@@ -9,3 +9,8 @@ __pycache__/
 # Python testing
 /.tox/
 /.coverage
+
+# Additional files when installing a pretalx release instead of a source checkout (option A from the README)
+/.venv/
+# Lockfile never gets committed because SamAware is a plugin, not a stand-alone application
+/uv.lock
