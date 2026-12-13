@@ -62,7 +62,7 @@
     "locales": ["en"],
     "content_locales": ["en"],
     "locale": "en",
-    "landing_page_text": "{\"en\": \"# Welcome to SamAwareCon!\\r\\n\\r\\We will be presenting the recent developments around our Pretalx plugin.\\r\\n\\r\\nThis event exists for testing purposes only. It is a demo, and it is only a demo.\"}",
+    "landing_page_text": "{\"en\": \"# Welcome to SamAwareCon!\\r\\n\\r\\We will be presenting the recent developments around our pretalx plugin.\\r\\n\\r\\nThis event exists for testing purposes only. It is a demo, and it is only a demo.\"}",
     "featured_sessions_text": "{}",
     "plugins": "samaware"
   }
@@ -944,6 +944,89 @@
     "default_duration": 30,
     "deadline": null,
     "requires_access_code": false
+  }
+},
+{
+  "model": "submission.cfp",
+  "pk": 1,
+  "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
+    "updated": "2024-11-29T20:00:00.000Z",
+    "event": 1,
+    "headline": "{\"en\": \"Welcome to the SamAwareCon Call for Participation\"}",
+    "text": "{\"en\": \"We are looking for talks about the recent developments around our pretalx plugin.\\r\\n\\r\\nThis event exists for testing purposes only. It is a demo, and it is only a demo.\"}",
+    "default_type": 1,
+    "opening": null,
+    "deadline": null,
+    "settings": {
+      "flow": {},
+      "count_length_in": "chars",
+      "show_deadline": true
+    },
+    "fields": {
+      "name": {
+        "visibility": "required"
+      },
+      "title": {
+        "visibility": "required",
+        "min_length": null,
+        "max_length": null
+      },
+      "submission_type": {
+        "visibility": "required"
+      },
+      "abstract": {
+        "visibility": "required",
+        "min_length": null,
+        "max_length": null
+      },
+      "description": {
+        "visibility": "optional",
+        "min_length": null,
+        "max_length": null
+      },
+      "biography": {
+        "visibility": "required",
+        "min_length": null,
+        "max_length": null
+      },
+      "avatar": {
+        "visibility": "optional"
+      },
+      "availabilities": {
+        "visibility": "do_not_ask"
+      },
+      "notes": {
+        "visibility": "optional"
+      },
+      "do_not_record": {
+        "visibility": "optional"
+      },
+      "image": {
+        "visibility": "optional"
+      },
+      "track": {
+        "visibility": "do_not_ask"
+      },
+      "duration": {
+        "visibility": "do_not_ask"
+      },
+      "content_locale": {
+        "visibility": "required"
+      },
+      "additional_speaker": {
+        "visibility": "optional",
+        "max": null
+      },
+      "tags": {
+        "visibility": "do_not_ask",
+        "min": null,
+        "max": null
+      },
+      "resources": {
+        "visibility": "do_not_ask"
+      }
+    }
   }
 }
 ]

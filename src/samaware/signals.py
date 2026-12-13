@@ -1,8 +1,9 @@
 from django.dispatch import receiver
+from django.template.loader import render_to_string
 from django.urls import resolve, reverse
 from django.utils.translation import gettext as _
 from pretalx.common.signals import EventPluginSignal
-from pretalx.orga.signals import nav_event, submission_form
+from pretalx.orga.signals import html_above_orga_page, nav_event, submission_form
 
 import samaware
 
@@ -10,6 +11,16 @@ from . import forms
 
 speaker_html = EventPluginSignal()
 submission_html = EventPluginSignal()
+
+# Orga pages showing the Speaker Care Messages of the Speakers they are about
+SPEAKER_URL_NAME = 'speakers.view'
+SUBMISSION_URL_NAMES = (
+    'submissions.content.view',
+    'submissions.speakers.view',
+    'submissions.reviews',
+    'submissions.comments.list',
+    'submissions.history',
+)
 
 
 @receiver(nav_event, dispatch_uid='samaware_nav')
@@ -59,6 +70,40 @@ def navbar_info(sender, request, **kwargs):  # noqa: ARG001
             ],
         }
     ]
+
+
+@receiver(html_above_orga_page, dispatch_uid='samaware_care_messages')
+def care_messages_above_orga_page(sender, request, **kwargs):  # noqa: ARG001
+    """
+    Show Speaker Care Messages on pretalx's own Speaker and Submission pages.
+
+    Only the Speaker detail page and the tabs of the Submission page are considered, so the messages do not
+    appear twice on SamAware's own pages and unrelated pages stay untouched.
+    """
+
+    url = request.resolver_match
+    if not url or url.namespace != 'orga' or url.url_name not in (SPEAKER_URL_NAME, *SUBMISSION_URL_NAMES):
+        return ''
+
+    if not request.user.has_perm(samaware.REQUIRED_PERMISSIONS, request.event):
+        return ''
+
+    messages = request.event.speaker_care_messages.select_related('speaker', 'author')
+
+    # Filter by the URL's code instead of loading the object first, so an unknown code yields no messages
+    # rather than an exception (which would break the whole page, since pretalx does not use send_robust())
+    code = url.kwargs['code']
+    if url.url_name == SPEAKER_URL_NAME:
+        messages = messages.filter(speaker__code__iexact=code)
+    else:
+        messages = messages.filter(speaker__submissions__code__iexact=code)
+
+    if not messages:
+        return ''
+
+    return render_to_string(
+        'samaware/fragments/care_messages.html', {'speaker_care_messages': messages}, request=request
+    )
 
 
 @receiver(submission_form)

@@ -448,6 +448,45 @@ class CareMessageTest(ViewsTestCase):
         self.assertEqual(len(response.context['speaker_care_messages']), 1)
         self.assertContains(response, 'Speaker Care Message available')
 
+    def test_speaker_page(self):
+        message = self.add_message()
+
+        path = reverse('orga:speakers.view', kwargs={'event': self.event.slug, 'code': self.speaker.code})
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Speaker Care Message available')
+        self.assertContains(response, message.text)
+
+    def test_submission_page(self):
+        message = self.add_message()
+
+        path = reverse(
+            'orga:submissions.content.view', kwargs={'event': self.event.slug, 'code': self.submission.code}
+        )
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Speaker Care Message available')
+        self.assertContains(response, message.text)
+
+    def test_unrelated_page(self):
+        message = self.add_message()
+
+        path = reverse('orga:submissions.list', kwargs={'event': self.event.slug})
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Speaker Care Message available')
+        self.assertNotContains(response, message.text)
+
+    def test_no_messages(self):
+        path = reverse('orga:speakers.view', kwargs={'event': self.event.slug, 'code': self.speaker.code})
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Speaker Care Message available')
+
 
 class SearchFragmentTest(ViewsTestCase):
     def setUp(self):
