@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     container: python:3.13-bookworm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv sync --group pretalx
       - run: make lint
@@ -23,7 +23,7 @@ jobs:
       # Required for "EnricoMi/publish-unit-test-result-action"
       checks: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv sync --group pretalx
       - name: Get vendored dependencies
@@ -37,13 +37,13 @@ jobs:
           DJANGO_SETTINGS_MODULE: pretalx.settings
       - run: uv run pytest --junitxml=pytest-results.xml tests
       - name: Publish test results
-        uses: EnricoMi/publish-unit-test-result-action@v2
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f  # v2.26.0
         if: always()
         with:
           files: pytest-results.xml
           comment_mode: "off"
       - name: Archive test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: pytest-results-legacy
@@ -57,7 +57,7 @@ jobs:
     permissions:
       checks: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install pretalx from Git
         working-directory: /tmp
         run: |
@@ -76,13 +76,13 @@ jobs:
           DJANGO_SETTINGS_MODULE: pretalx.settings
       - run: pytest --junitxml=pytest-results.xml tests
       - name: Publish test results
-        uses: EnricoMi/publish-unit-test-result-action@v2
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f  # v2.26.0
         if: always()
         with:
           files: pytest-results.xml
           comment_mode: "off"
       - name: Archive test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: pytest-results-head
@@ -94,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     container: python:3.13-bookworm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - name: Install build dependencies
         run: |
@@ -102,7 +102,7 @@ jobs:
           apt-get --yes install curl
       - run: make build
       - name: Archive build results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: build-dist
           path: dist/*
