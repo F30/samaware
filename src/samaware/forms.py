@@ -59,6 +59,28 @@ class TechRiderForm(forms.ModelForm):
             self.fields['submission'].widget = self.fields['submission'].hidden_widget()
 
 
+class SubmissionTechRiderForm(forms.ModelForm):
+    """
+    Tech rider form embedded into the orga Submission form, bound to a fixed Submission.
+    """
+
+    class Meta:
+        model = TechRider
+        fields = ['text']
+
+    def __init__(self, *args, submission, author, **kwargs):
+        kwargs['instance'] = TechRider.objects.filter(submission=submission).first()
+        super().__init__(*args, **kwargs)
+        self.instance.submission = submission
+        self.instance.event = submission.event
+        self.instance.author = author
+
+    def save(self, commit=True):
+        if not self.instance.pk and not self.cleaned_data['text']:
+            return self.instance
+        return super().save(commit=commit)
+
+
 class CareMessageForm(forms.ModelForm):
     class Meta:
         model = SpeakerCareMessage

@@ -1,10 +1,12 @@
 from django.dispatch import receiver
 from django.urls import resolve, reverse
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext as _
 from pretalx.common.signals import EventPluginSignal
-from pretalx.orga.signals import nav_event
+from pretalx.orga.signals import nav_event, submission_form
 
 import samaware
+
+from . import forms
 
 speaker_html = EventPluginSignal()
 submission_html = EventPluginSignal()
@@ -57,3 +59,16 @@ def navbar_info(sender, request, **kwargs):  # noqa: ARG001
             ],
         }
     ]
+
+
+@receiver(submission_form)
+def submission_form_extensions(sender, request, instance, **kwargs):  # noqa: ARG001
+    tech_rider_form = forms.SubmissionTechRiderForm(
+        data=request.POST if request.method == 'POST' else None,
+        submission=instance,
+        author=request.user,
+        prefix='samaware_tech_rider',
+    )
+    tech_rider_form.label = 'SamAware ' + _('Tech Rider')
+
+    return [tech_rider_form]

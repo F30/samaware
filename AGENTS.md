@@ -40,6 +40,7 @@ All backend code is written in Python with Django, the frontend uses a typical w
 - In comments and docstrings, put a newline after each sentence, except for closely related sentences.
 - Use inline comments only for non-obvious pieces of code, do not describe what is evident.
 - Inline comments are kept terse and often are not full sentences. Use full stops only to end complete, detailed sentences.
+- Terms that refer to specific concepts or models from pretalx (e.g. "Event" or "Submission") or from SamAware (e.g. "Speaker Care Message") are always capitalized in comments.
 - Docstrings use Google style with double quotes, but **always** put the opening and closing quotes (`"""`) on their own lines.
 - Testing code does **not require** docstrings; they **may** be used to explain non-obvious tests, though.
 - Tools
@@ -52,6 +53,7 @@ All backend code is written in Python with Django, the frontend uses a typical w
 - Line length is guided by the length of the sentences, there is no strict limit, don't enforce hard wraps within sentences.
 - Use *setext-style* ("underline", `=====`) for h1 headings and *atx-style* (`##`) for all other headings.
 - Put an empty line after h1 headings and no extra whitespace (just a simple line break) after all other headings.
+- Terms that refer to specific concepts or models from pretalx (e.g. "Event" or "Submission") or from SamAware (e.g. "Speaker Care Message") are always capitalized.
 
 ## Dependencies
 - The currently supported minimum Python version is specified in `pyproject.toml` (option `requires-python`).
