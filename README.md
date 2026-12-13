@@ -67,7 +67,6 @@ Then install both into a shared environment **from that parent directory**:
 ### Running a Development Instance
 You probably need to collect static assets and apply migrations:
 
-    > make src/samaware/static/samaware/vendor
     > DJANGO_SETTINGS_MODULE=pretalx.settings uv run django-admin collectstatic
     > DJANGO_SETTINGS_MODULE=pretalx.settings uv run django-admin migrate
 

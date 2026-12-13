@@ -11,7 +11,6 @@ from pretalx.schedule.models.slot import TalkSlot
 
 
 class SamawareTestCase(TestCase):
-
     @classmethod
     def setUpClass(cls):
         # See also django-scopes docs, though the monkeypatch described there neither worked, nor appeared

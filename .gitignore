@@ -1,5 +1,4 @@
 __pycache__/
-/src/samaware/static/samaware/vendor/
 
 # Python packaging
 /build/

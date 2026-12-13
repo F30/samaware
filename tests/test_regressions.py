@@ -1,9 +1,15 @@
 from datetime import date
 
+from django.contrib.staticfiles import finders
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.templatetags.static import static
+from django.test import Client, TransactionTestCase
+from django.urls import reverse
+from pretalx.person.models.user import User
+
+from .lib import SamawareTestCase
 
 # ruff: noqa: SLF001
 
@@ -120,3 +126,27 @@ class AlterSpeakercaremessageSpeakerTest(TransactionTestCase):
 
         # Remove the orphaned message so that tearDown() can migrate forward again
         message.delete()
+
+
+class PretalxHtmxTest(SamawareTestCase):
+    """
+    We rely on pretalx shipping and including htmx instead of bundling our own copy.
+    """
+
+    htmx_path = 'vendored/htmx.min.js'
+
+    def test_loaded_on_dashboard(self):
+        client = Client()
+        client.force_login(User.objects.get(email='admin@example.org'))
+
+        response = client.get(reverse('plugins:samaware:dashboard', kwargs={'event': self.event.slug}))
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(response, static(self.htmx_path))
+
+    def test_static_file(self):
+        htmx_file = finders.find(self.htmx_path)
+
+        self.assertIsNotNone(htmx_file)
+        with open(htmx_file, encoding='utf-8') as htmx_handle:
+            self.assertIn('var htmx=', htmx_handle.read())

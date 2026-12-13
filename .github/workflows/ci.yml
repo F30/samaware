@@ -31,11 +31,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - run: uv sync --group pretalx
-      - name: Get vendored dependencies
-        run: |
-          apt-get --yes update
-          apt-get --yes install curl
-          uv run ./build_vendored.py
       - name: Collect assets
         run: uv run django-admin collectstatic --noinput
         env:
@@ -80,10 +75,6 @@ jobs:
           git clone https://github.com/pretalx/pretalx.git
           pip install ./pretalx
       - run: pip install -e . --group dev
-      - name: Get vendored dependencies
-        run: |
-          apt-get --yes install curl
-          ./build_vendored.py
       - name: Collect assets
         run: django-admin collectstatic --noinput
         env:
