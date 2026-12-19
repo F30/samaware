@@ -368,6 +368,99 @@
   }
 },
 {
+  "model": "person.user",
+  "pk": 9,
+  "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
+    "password": "!",
+    "last_login": null,
+    "code": "ST4GE1",
+    "nick": null,
+    "name": "Stage Manager",
+    "email": "stage@example.org",
+    "email_verification_state": "verified",
+    "is_active": true,
+    "is_staff": false,
+    "is_administrator": false,
+    "is_superuser": false,
+    "locale": "en",
+    "timezone": "Europe/Berlin",
+    "pw_reset_token": null,
+    "pw_reset_time": null,
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "person.user",
+  "pk": 10,
+  "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
+    "password": "!",
+    "last_login": null,
+    "code": "V0C3AM",
+    "nick": null,
+    "name": "VOC Member",
+    "email": "voc@example.org",
+    "email_verification_state": "verified",
+    "is_active": true,
+    "is_staff": false,
+    "is_administrator": false,
+    "is_superuser": false,
+    "locale": "en",
+    "timezone": "Europe/Berlin",
+    "pw_reset_token": null,
+    "pw_reset_time": null,
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "event.team",
+  "pk": 1,
+  "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
+    "updated": "2024-11-29T20:00:00.000Z",
+    "organiser": 2,
+    "name": "Stage Management",
+    "all_events": true,
+    "can_change_submissions": true,
+    "members": [
+      9,
+      10
+    ]
+  }
+},
+{
+  "model": "event.team",
+  "pk": 2,
+  "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
+    "updated": "2024-11-29T20:00:00.000Z",
+    "organiser": 2,
+    "name": "VOC",
+    "all_events": true,
+    "can_change_submissions": true,
+    "members": [
+      10
+    ],
+    "can_change_event_settings": true
+  }
+},
+{
+  "model": "event.team",
+  "pk": 3,
+  "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
+    "updated": "2024-11-29T20:00:00.000Z",
+    "organiser": 2,
+    "name": "Heralds",
+    "all_events": false,
+    "can_change_submissions": true,
+    "members": []
+  }
+},
+{
   "model": "schedule.room",
   "pk": 1,
   "fields": {
@@ -1027,6 +1120,17 @@
         "visibility": "do_not_ask"
       }
     }
+  }
+},
+{
+  "model": "samaware.samawaresettings",
+  "pk": 1,
+  "fields": {
+    "event": 1,
+    "requirement_teams": [
+      1,
+      2
+    ]
   }
 }
 ]

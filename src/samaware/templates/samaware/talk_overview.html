@@ -121,9 +121,33 @@
                 &nbsp;{% translate 'Being streamed/recorded' %}
                 {% endif %}
 
-                <h3>{% translate 'Tech Rider' as tech_rider_title %}</h3>
-                {% url 'plugins:samaware:tech_rider_fragment' event=request.event.slug code=submission.code as tech_rider_url %}
-                {% include 'samaware/fragments/form_or_content.html' with headline=tech_rider_title show_form=False fragment_target=tech_rider_url content=submission.tech_rider.text|rich_text only %}
+                <h3 class="d-flex align-items-center">
+                    {% translate 'Tech Requirements' %}
+                    {% if can_add_requirement %}
+                    <a href="{% url 'plugins:samaware:tech_requirement_create' event=request.event.slug %}?submission={{ submission.code|urlencode }}" class="btn btn-sm btn-info ml-auto">
+                        <i class="fa fa-plus" aria-hidden="true"></i>
+                        &nbsp;{% translate 'Add' %}
+                    </a>
+                    {% endif %}
+                </h3>
+                {% if tech_requirements %}
+                <ul class="list-plain samaware-requirement-list">
+                    {% for requirement in tech_requirements %}
+                    <li{% if requirement.sensitive %} class="samaware-sensitive"{% endif %}>
+                        <a href="{% url 'plugins:samaware:tech_requirement_detail' event=request.event.slug pk=requirement.pk %}">{{ requirement.title }}</a>
+                        {% if requirement.team %}
+                        <span class="badge samaware-requirement-team">{{ requirement.team.name }}</span>
+                        {% endif %}
+                        {% include "samaware/fragments/tech_requirement_status_badge.html" with status=requirement.status %}
+                        {% if requirement.sensitive %}
+                        {% include "samaware/fragments/sensitive_badge.html" %}
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <em>{% translate 'None' %}</em>
+                {% endif %}
 
                 {% translate 'Internal Notes' as internal_notes_title %}
                 {% url 'plugins:samaware:internal_notes_fragment' event=request.event.slug code=submission.code as internal_notes_url %}

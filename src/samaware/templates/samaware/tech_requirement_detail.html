@@ -1,0 +1,121 @@
+{% extends "orga/base.html" %}
+
+{% load i18n %}
+{% load rich_text %}
+{% load static %}
+
+{% block stylesheets %}
+<link rel="stylesheet" href="{% static 'orga/css/ui/submission.css' %}">
+<link rel="stylesheet" href="{% static 'samaware/samaware.css' %}">
+{% endblock stylesheets %}
+
+{% block extra_title %}{% translate 'Tech Requirement' %} :: SamAware :: {% endblock extra_title %}
+
+{% block content %}
+
+<h2>{% translate 'Tech Requirement for:' %} {{ requirement.submission.title }}</h2>
+
+<div class="card samaware-card{% if requirement.sensitive %} samaware-sensitive{% endif %}">
+    <div class="card-body">
+        <h3 class="d-flex align-items-center flex-wrap">
+            <span>{{ requirement.title }}</span>
+            <span class="ml-3">
+                {% include "samaware/fragments/tech_requirement_status_dropdown.html" with requirement=requirement %}
+            </span>
+            {% if requirement.sensitive %}
+            <span class="ml-2">
+                {% include "samaware/fragments/sensitive_badge.html" %}
+            </span>
+            {% endif %}
+            <span class="ml-auto">
+                <a href="{% url 'plugins:samaware:tech_requirement_update' event=request.event.slug pk=requirement.pk %}" class="btn btn-info mt-2">
+                    <i class="fa fa-edit" aria-hidden="true"></i>
+                    &nbsp;{% translate 'Edit' %}
+                </a>
+                <a href="{% url 'plugins:samaware:tech_requirement_delete' event=request.event.slug pk=requirement.pk %}" class="btn btn-danger mt-2">
+                    <i class="fa fa-trash" aria-hidden="true"></i>
+                    &nbsp;{% translate 'Delete' %}
+                </a>
+            </span>
+        </h3>
+
+        <h4>
+            {% if requirement.team %}
+            <span class="badge samaware-requirement-team">{{ requirement.team.name }}</span>
+            {% endif %}
+            <a class="ml-2" href="{% url 'plugins:samaware:talk_overview' event=request.event.slug code=requirement.submission.code %}">{{ requirement.submission.title }}</a>
+        </h4>
+
+        {% if slot %}
+        <p class="text-muted">
+            {{ slot.start|date:'l, j M Y, H:i' }}{% if slot.room %}, {{ slot.room.name }}{% endif %}
+        </p>
+        {% else %}
+        <p class="text-muted">{% translate 'Unscheduled' %}</p>
+        {% endif %}
+
+        {% firstof requirement.author _('Unknown') as author %}
+        <p class="text-muted">
+            {% blocktranslate trimmed with author=author updated=requirement.updated|date:'SHORT_DATETIME_FORMAT' %}
+                Created by {{ author }}, last updated at {{ updated }}
+            {% endblocktranslate %}
+        </p>
+
+        {{ requirement.text|rich_text }}
+    </div>
+</div>
+
+<div class="comments-list">
+    <h4>{% translate 'Comments' %}</h4>
+
+    {% for comment in comments %}
+    <div class="comment card mb-4" id="comment-{{ comment.pk }}">
+        <div class="comment-header card-header">
+            <strong role="heading" aria-level="3">
+                {% if comment.author %}
+                {% include 'orga/includes/user_name.html' with user=comment.author %}
+                {% else %}
+                {% translate 'Unknown author' %}
+                {% endif %}
+            </strong>
+            <div class="text-muted ml-auto">
+                {{ comment.created|date:'SHORT_DATETIME_FORMAT' }}
+            </div>
+            {% if can_moderate_comments or comment.author_id == request.user.pk %}
+            <a href="{% url 'plugins:samaware:tech_requirement_comment_delete' event=request.event.slug pk=comment.pk %}" class="btn btn-sm btn-danger ml-2">
+                <i class="fa fa-trash" title="{% translate 'Delete' %}"></i>
+            </a>
+            {% endif %}
+        </div>
+        <div class="comment-content card-body">
+            {{ comment.text|rich_text }}
+        </div>
+    </div>
+    {% empty %}
+    <p class="text-muted"><em>{% translate 'No comments yet.' %}</em></p>
+    {% endfor %}
+</div>
+
+<form method="post" action="{% url 'plugins:samaware:tech_requirement_comment' event=request.event.slug pk=requirement.pk %}">
+    {% csrf_token %}
+    <div class="comment card">
+        <div class="comment-header card-header">
+            <strong role="heading" aria-level="3">
+                {% include "orga/includes/user_name.html" with user=request.user lightbox=True %}
+            </strong>
+        </div>
+        <div class="comment-content card-content">
+            <div class="m-4">
+                {{ comment_form }}
+                <div class="text-right">
+                    <button type="submit" class="btn btn-success">
+                        <i class="fa fa-check" aria-hidden="true"></i>
+                        {% translate 'Add comment' %}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+{% endblock content %}

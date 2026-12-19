@@ -12,14 +12,14 @@
 <script src="{% static 'samaware/samaware.js' %}" defer="defer"></script>
 {% endblock scripts %}
 
-{% block extra_title %}{{ slots.count }} {% translate 'Tech Riders' %} :: SamAware :: {% endblock extra_title %}
+{% block extra_title %}{{ requirements|length }} {% translate 'Tech Requirements' %} :: SamAware :: {% endblock extra_title %}
 
 {% block content %}
 
 <h2 class="d-flex align-items-center">
-    <span>{{ slots.count }} {% translate 'Tech Riders' %}</span>
+    <span>{{ requirements|length }} {% translate 'Tech Requirements' %}</span>
     <p class="ml-auto">
-        <a href="{% url 'plugins:samaware:tech_rider_create' event=request.event.slug %}" class="btn btn-info  mt-2">
+        <a href="{% url 'plugins:samaware:tech_requirement_create' event=request.event.slug %}" class="btn btn-info mt-2">
             <i class="fa fa-plus" aria-hidden="true"></i>
             &nbsp;{% translate 'Add' %}
         </a>
@@ -27,7 +27,8 @@
 </h2>
 
 <div class="alert alert-info" role="definition">{% blocktranslate trimmed %}
-    Tech Riders contain special technical requirements for a talk.
+    Tech Requirements contain special technical requirements for a talk. Each Requirement is assigned to a
+    team that is responsible for it.
 {% endblocktranslate %}</div>
 
 <noscript>

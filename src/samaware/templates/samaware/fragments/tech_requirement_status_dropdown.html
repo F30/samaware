@@ -1,0 +1,30 @@
+{% load i18n %}
+
+{% comment %}
+This resembles the markup of pretalx's "orga/submission/state_dropdown.html", so that the dropdown looks and
+behaves like the submission state dropdown.
+It reuses pretalx's `details.submission-state-dropdown` styles and swaps the colour variables through
+our own `.samaware-requirement-status-*` classes in "samaware.css".
+Each menu item is a plain POST form that redirects back to the Requirement's detail page.
+{% endcomment %}
+
+<details class="dropdown submission-state-dropdown samaware-requirement-status-{{ requirement.status }}">
+    <summary class="btn">
+        <h4>
+            {% include "samaware/fragments/tech_requirement_status_label.html" with status=requirement.status %}
+        </h4>
+        <i class="fa fa-caret-down" aria-hidden="true"></i>
+    </summary>
+    <div class="dropdown-content dropdown-content-s submission-dropdown-menu">
+        {% for status, label in requirement.Status.choices %}
+        {% if status != requirement.status %}
+        <form method="post" action="{% url 'plugins:samaware:tech_requirement_status' event=request.event.slug pk=requirement.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="dropdown-item samaware-requirement-status-{{ status }}" name="status" value="{{ status }}">
+                {% include "samaware/fragments/tech_requirement_status_label.html" with status=status %}
+            </button>
+        </form>
+        {% endif %}
+        {% endfor %}
+    </div>
+</details>

@@ -51,8 +51,11 @@ All backend code is written in Python with Django, the frontend uses a typical w
 ### HTML
 - Indent with 4 spaces.
 - Indentation follows the HTML structure, the Django templating structure does **not** result in additional indentation.
+- HTML itself uses double quotes, Django templating single quotes wherever possible.
 - Aim for a line line length of 109 characters plus newline, but don't enforce it strictly: If the HTML tags take up more space, that is fine.
 - Use self-closing tags (XHTML style, e.g. `<img src="..." />`).
+- Rough order of element attributes (non-exhaustive): `type`, `id`, `class`, `name`, `value`, ...
+- Boolean attributes get their name as value (e.g. `checked="checked"`).
 
 ### Markdown
 - Use one line per sentence for nice diffs.
@@ -73,9 +76,15 @@ All backend code is written in Python with Django, the frontend uses a typical w
   - Some more complex helpers might get their own tests (e.g. `QueriesTest`).
   - There currently are no frontend/E2E tests.
 - We don't strive for 100% test coverage, but relevant cases should be covered.
+- The test code structure follows the application code structure:
+  - One test file per application file (`test_views.py`, `test_queries.py`, etc.)
+  - Order within the test files is the same as within the respective application files.
 - Tests are executed using pytest through `make test` or by invoking `pytest` directly.
 - Test cases are standard Python `unittest`s. pytest is only used as a test runner, not as a framework for writing tests.
-- Base test data is loaded from a Django fixture, specific data required for specific tests gets created from within the test.
+- Base test data is loaded from a Django fixture:
+  - The fixture mostly contains base pretalx data and very few SamAware-specific objects.
+  - SamAware objects are created as required form within the tests.
+  - Specific data required for specific tests also gets created from within the tests.
 - Primarily test application logic, do **not** create tests that merely check the behavior of external libraries.
 
 ## Quality Gates & Validation

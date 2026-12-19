@@ -1,0 +1,35 @@
+{% load i18n %}
+{% load static %}
+
+<link rel="stylesheet" href="{% static 'samaware/samaware.css' %}">
+
+<div class="card mb-3">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <strong>{% translate "SamAware Tech Requirements" %}</strong>
+        {% if can_add_requirement %}
+        <a href="{% url 'plugins:samaware:tech_requirement_create' event=request.event.slug %}?submission={{ submission_code|urlencode }}">
+            {% translate "Add" %}
+        </a>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% if tech_requirements %}
+        <ul class="list-unstyled mb-0">
+            {% for requirement in tech_requirements %}
+            <li class="mb-2{% if requirement.sensitive %} samaware-sensitive{% endif %}">
+                <a href="{% url 'plugins:samaware:tech_requirement_detail' event=request.event.slug pk=requirement.pk %}">{{ requirement.title }}</a>
+                {% if requirement.team %}
+                <span class="text-muted">{{ requirement.team.name }}</span>
+                {% endif %}
+                {% include "samaware/fragments/tech_requirement_status_badge.html" with status=requirement.status %}
+                {% if requirement.sensitive %}
+                {% include "samaware/fragments/sensitive_badge.html" %}
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="mb-0">{% translate "No Tech Requirements" %}</p>
+        {% endif %}
+    </div>
+</div>

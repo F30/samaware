@@ -24,24 +24,44 @@ urlpatterns = [
         name='no_recording',
     ),
     path(
-        'orga/event/<slug:event>/p/samaware/tech-riders/',
-        views.TechRiderList.as_view(),
-        name='tech_rider_list',
+        'orga/event/<slug:event>/p/samaware/tech-requirements/',
+        views.TechRequirementList.as_view(),
+        name='tech_requirement_list',
     ),
     path(
-        'orga/event/<slug:event>/p/samaware/tech-riders/new',
-        views.TechRiderEdit.as_view(),
-        name='tech_rider_create',
+        'orga/event/<slug:event>/p/samaware/tech-requirements/new',
+        views.TechRequirementEdit.as_view(),
+        name='tech_requirement_create',
     ),
     path(
-        'orga/event/<slug:event>/p/samaware/tech-riders/<int:pk>',
-        views.TechRiderEdit.as_view(),
-        name='tech_rider_update',
+        'orga/event/<slug:event>/p/samaware/tech-requirements/<int:pk>/',
+        views.TechRequirementDetail.as_view(),
+        name='tech_requirement_detail',
     ),
     path(
-        'orga/event/<slug:event>/p/samaware/tech-riders/<int:pk>/delete',
-        views.TechRiderDelete.as_view(),
-        name='tech_rider_delete',
+        'orga/event/<slug:event>/p/samaware/tech-requirements/<int:pk>/status',
+        views.TechRequirementStatusChange.as_view(),
+        name='tech_requirement_status',
+    ),
+    path(
+        'orga/event/<slug:event>/p/samaware/tech-requirements/<int:pk>/comments',
+        views.TechRequirementCommentCreate.as_view(),
+        name='tech_requirement_comment',
+    ),
+    path(
+        'orga/event/<slug:event>/p/samaware/tech-requirements/comments/<int:pk>/delete',
+        views.TechRequirementCommentDelete.as_view(),
+        name='tech_requirement_comment_delete',
+    ),
+    path(
+        'orga/event/<slug:event>/p/samaware/tech-requirements/<int:pk>/edit',
+        views.TechRequirementEdit.as_view(),
+        name='tech_requirement_update',
+    ),
+    path(
+        'orga/event/<slug:event>/p/samaware/tech-requirements/<int:pk>/delete',
+        views.TechRequirementDelete.as_view(),
+        name='tech_requirement_delete',
     ),
     path(
         'orga/event/<slug:event>/p/samaware/care-messages/',
@@ -64,6 +84,11 @@ urlpatterns = [
         name='care_message_delete',
     ),
     path(
+        'orga/event/<slug:event>/settings/p/samaware/',
+        views.SamAwareSettingsView.as_view(),
+        name='settings',
+    ),
+    path(
         'orga/event/<slug:event>/p/samaware/fragments/search',
         views.SearchFragment.as_view(),
         name='search_fragment',
@@ -72,10 +97,5 @@ urlpatterns = [
         'orga/event/<slug:event>/p/samaware/fragments/internal-notes/<code>',
         views.InternalNotesFragment.as_view(),
         name='internal_notes_fragment',
-    ),
-    path(
-        'orga/event/<slug:event>/p/samaware/fragments/tech-rider/<code>',
-        views.TechRiderFragment.as_view(),
-        name='tech_rider_fragment',
     ),
 ]

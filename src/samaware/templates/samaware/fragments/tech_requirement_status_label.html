@@ -1,0 +1,13 @@
+{% load i18n %}
+
+{% if status == "new" %}
+<span class="nowrap"><i class="fa fa-inbox" aria-hidden="true"></i> {% translate "New" %}</span>
+{% elif status == "needs_info" %}
+<span class="nowrap"><i class="fa fa-question-circle" aria-hidden="true"></i> {% translate "Needs info" %}</span>
+{% elif status == "processed" %}
+<span class="nowrap"><i class="fa fa-check-circle" aria-hidden="true"></i> {% translate "Processed" %}</span>
+{% elif status == "updated" %}
+<span class="nowrap"><i class="fa fa-pencil-square-o" aria-hidden="true"></i> {% translate "Updated" %}</span>
+{% elif status == "wont_do" %}
+<span class="nowrap"><i class="fa fa-ban" aria-hidden="true"></i> {% translate "Won't do" %}</span>
+{% endif %}

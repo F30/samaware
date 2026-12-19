@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 from django.contrib.staticfiles import finders
 from django.core.exceptions import ObjectDoesNotExist
@@ -14,7 +14,39 @@ from .lib import SamawareTestCase
 # ruff: noqa: SLF001
 
 
-class AlterSpeakercaremessageSpeakerTest(TransactionTestCase):
+class MigrationTestCase(TransactionTestCase):
+    """
+    Base class for migration tests: Subclasses set `migrate_from` / `migrate_to` and create their test data
+    in `setUp()` after calling `super().setUp()`, which migrates to `migrate_from`.
+    """
+
+    migrate_from = None
+    migrate_to = None
+
+    def setUp(self):
+        super().setUp()
+        self._migrate_to(self.migrate_from)
+
+    def tearDown(self):
+        # MigrationExecutor changes the schema for the whole test database
+        # Return it to the project's latest migration state for the next test
+        self._migrate_to(*MigrationExecutor(connection).loader.graph.leaf_nodes())
+        super().tearDown()
+
+    @staticmethod
+    def _apps_at(target):
+        # Historical models for the target samaware migration, but with all other apps (pretalx) in their
+        # latest state, which is what the actual database schema looks like
+        loader = MigrationExecutor(connection).loader
+        nodes = [node for node in loader.graph.leaf_nodes() if node[0] != target[0]]
+        return loader.project_state([*nodes, target]).apps
+
+    @staticmethod
+    def _migrate_to(*targets):
+        MigrationExecutor(connection).migrate(list(targets))
+
+
+class AlterSpeakercaremessageSpeakerTest(MigrationTestCase):
     """
     Regression tests for the "0005_alter_speakercaremessage_speaker" migration:
     Changing CareMessage.speaker from User to SpeakerProfile.
@@ -25,7 +57,6 @@ class AlterSpeakercaremessageSpeakerTest(TransactionTestCase):
 
     def setUp(self):
         super().setUp()
-        self._migrate_to(self.migrate_from)
 
         old_apps = self._apps_at(self.migrate_from)
         Event = old_apps.get_model('event', 'Event')
@@ -78,24 +109,6 @@ class AlterSpeakercaremessageSpeakerTest(TransactionTestCase):
         self.user_pk = self.user.pk
         self.event_pk = self.event.pk
 
-    def tearDown(self):
-        # MigrationExecutor changes the schema for the whole test database
-        # Return it to the project's latest migration state for the next test
-        self._migrate_to(*MigrationExecutor(connection).loader.graph.leaf_nodes())
-        super().tearDown()
-
-    @staticmethod
-    def _apps_at(target):
-        # Historical models for the target samaware migration, but with all other apps (pretalx) in their
-        # latest state, which is what the actual database schema looks like
-        loader = MigrationExecutor(connection).loader
-        nodes = [node for node in loader.graph.leaf_nodes() if node[0] != target[0]]
-        return loader.project_state([*nodes, target]).apps
-
-    @staticmethod
-    def _migrate_to(*targets):
-        MigrationExecutor(connection).migrate(list(targets))
-
     def test_successful_migration(self):
         self._migrate_to(self.migrate_to)
 
@@ -126,6 +139,66 @@ class AlterSpeakercaremessageSpeakerTest(TransactionTestCase):
 
         # Remove the orphaned message so that tearDown() can migrate forward again
         message.delete()
+
+
+class TechRequirementsMigrationTest(MigrationTestCase):
+    """
+    Tech Riders become one Tech Requirement each (migrations 0006 to 0008).
+    """
+
+    migrate_from = ('samaware', '0005_alter_speakercaremessage_speaker')
+    migrate_to = ('samaware', '0008_delete_techrider')
+
+    def setUp(self):
+        super().setUp()
+
+        old_apps = self._apps_at(self.migrate_from)
+        Event = old_apps.get_model('event', 'Event')
+        SubmissionType = old_apps.get_model('submission', 'SubmissionType')
+        Submission = old_apps.get_model('submission', 'Submission')
+        User = old_apps.get_model('person', 'User')
+        TechRider = old_apps.get_model('samaware', 'TechRider')
+
+        event = Event._base_manager.create(
+            name='Tech rider migration test event',
+            slug='tech-rider-migration-test',
+            date_from=date(2025, 1, 1),
+            date_to=date(2025, 1, 2),
+        )
+        submission_type = SubmissionType._base_manager.create(event=event, name='Talk')
+        submission = Submission._base_manager.create(
+            event=event, submission_type=submission_type, title='Migration talk', code='MIGRT1'
+        )
+        author = User._base_manager.create(
+            email='tech-rider-migration-test@example.test',
+            name='Migration test author',
+            password='!',  # noqa: S106
+        )
+        rider = TechRider._base_manager.create(
+            event=event, submission=submission, author=author, text='We need couches.'
+        )
+
+        self.created = datetime(2025, 1, 1, 12, 0, tzinfo=UTC)
+        self.updated = datetime(2025, 1, 1, 13, 0, tzinfo=UTC)
+        TechRider._base_manager.filter(pk=rider.pk).update(created=self.created, updated=self.updated)
+
+        self.submission_pk = submission.pk
+        self.author_pk = author.pk
+
+    def test_rider_becomes_requirement(self):
+        self._migrate_to(self.migrate_to)
+
+        TechRequirement = self._apps_at(self.migrate_to).get_model('samaware', 'TechRequirement')  # noqa: N806
+        requirement = TechRequirement._base_manager.get()
+
+        self.assertEqual(requirement.title, 'Tech Rider')
+        self.assertEqual(requirement.text, 'We need couches.')
+        self.assertEqual(requirement.status, 'new')
+        self.assertIsNone(requirement.team_id)
+        self.assertEqual(requirement.submission_id, self.submission_pk)
+        self.assertEqual(requirement.author_id, self.author_pk)
+        self.assertEqual(requirement.created, self.created)
+        self.assertEqual(requirement.updated, self.updated)
 
 
 class PretalxHtmxTest(SamawareTestCase):

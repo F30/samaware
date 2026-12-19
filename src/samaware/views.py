@@ -3,17 +3,19 @@ from functools import cached_property
 
 from csp.decorators import csp_update
 from django.conf import settings
+from django.contrib import messages
 from django.db.models import Q
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
 from django.template.defaultfilters import linebreaks_filter
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.html import format_html
 from django.utils.translation import gettext as _
-from django.views.generic import DeleteView, DetailView, ListView, TemplateView, UpdateView
+from django.views.generic import DeleteView, DetailView, FormView, ListView, TemplateView, UpdateView, View
 from django_context_decorator import context
 from django_tables2 import SingleTableMixin
-from pretalx.common.templatetags.rich_text import rich_text as rich_text_filter
 from pretalx.common.views.generic import CreateOrUpdateView
 from pretalx.common.views.mixins import (
     ActionConfirmMixin,
@@ -49,10 +51,16 @@ class Dashboard(EventPermissionRequired, TemplateView):
         )
         data['unreleased_changes'] = self.request.event.wip_schedule.changes
         data['speaker_care_messages'] = self.request.event.speaker_care_messages.all()
-        data['tech_riders'] = self.request.event.tech_riders.all()
-        data['tech_riders_4h'] = models.TechRider.upcoming_objects(self.request.event, self.timeframe)
+        tech_requirements = models.TechRequirement.with_slots.filter(event=self.request.event)
+        data['tech_requirements'] = tech_requirements.active()
+        data['tech_requirements_4h'] = tech_requirements.active(self.timeframe)
+        data['tech_requirements_needs_info'] = data['tech_requirements'].filter(
+            status=models.TechRequirement.Status.NEEDS_INFO
+        )
         data['no_recording_slots'] = no_recording_slots
-        data['no_recording_no_rider_slots'] = no_recording_slots.filter(submission__tech_rider__isnull=True)
+        data['no_recording_no_requirement_slots'] = no_recording_slots.exclude(
+            submission__in=queries.get_submissions_with_tech_requirements(self.request.event)
+        )
         data['no_recording_slots_4h'] = queries.get_slots_without_recording(
             self.request.event, self.timeframe
         )
@@ -85,6 +93,10 @@ class TalkOverview(PermissionRequired, DetailView):
         data['speaker_care_messages'] = self.request.event.speaker_care_messages.filter(
             speaker__in=obj.speakers.all()
         )
+
+        # Includes every status, in the model's default order
+        data['tech_requirements'] = obj.tech_requirements.select_related('team')
+        data['can_add_requirement'] = queries.get_accepted_submissions(obj.event).filter(pk=obj.pk).exists()
 
         return data
 
@@ -133,8 +145,10 @@ class NoRecordingList(EventPermissionRequired, SingleTableMixin, ListView):
         else:
             slots = queries.get_slots_without_recording(self.request.event)
 
-        if filter_form.is_valid() and filter_form.cleaned_data.get('no_rider'):
-            slots = slots.filter(submission__tech_rider__isnull=True)
+        if filter_form.is_valid() and filter_form.cleaned_data.get('no_requirement'):
+            slots = slots.exclude(
+                submission__in=queries.get_submissions_with_tech_requirements(self.request.event)
+            )
 
         return slots.select_related('submission', 'submission__track', 'submission__event', 'room')
 
@@ -143,39 +157,109 @@ class NoRecordingList(EventPermissionRequired, SingleTableMixin, ListView):
         return forms.NoRecordingFilter(self.request.GET)
 
 
-class TechRiderList(EventPermissionRequired, SingleTableMixin, ListView):
+class TechRequirementList(EventPermissionRequired, SingleTableMixin, ListView):
     permission_required = samaware.REQUIRED_PERMISSIONS
-    table_class = tables.TechRiderTable
+    table_class = tables.TechRequirementTable
     table_pagination = False
     table_template_name = settings.DJANGO_TABLES2_TEMPLATE
-    template_name = 'samaware/tech_rider_list.html'
-    context_object_name = 'slots'
+    template_name = 'samaware/tech_requirement_list.html'
+    context_object_name = 'requirements'
     upcoming_timeframe = datetime.timedelta(hours=4)
 
     def get_queryset(self):
-        slots = self.request.event.wip_schedule.talks.filter(submission__tech_rider__isnull=False)
+        # The title link uses the Requirement's Event; the talk link uses the Submission's Event
+        queryset = models.TechRequirement.with_slots.filter(event=self.request.event).select_related(
+            'event', 'submission__event', 'team'
+        )
+        if not self.filter_form.is_valid():
+            return queryset.none()
 
-        filter_form = self.filter_form()
-        if filter_form.is_valid() and filter_form.cleaned_data.get('upcoming'):
-            now = timezone.now()
-            upcoming_threshold = now + self.upcoming_timeframe
-            slots = slots.filter(start__gt=now, start__lt=upcoming_threshold)
+        filters = self.filter_form.cleaned_data
+        now = timezone.now()
 
-        return slots.select_related('submission', 'submission__tech_rider', 'submission__event', 'room')
+        if filters.get('upcoming'):
+            queryset = queryset.filter(slot_start__gt=now, slot_start__lt=now + self.upcoming_timeframe)
+        if filters.get('only_future'):
+            queryset = queryset.future()
+
+        if filters.get('team'):
+            queryset = queryset.filter(team=filters['team'])
+        elif filters.get('own_teams'):
+            own_teams = queries.get_requirement_teams(self.request.event).filter(members=self.request.user)
+            queryset = queryset.filter(team__in=own_teams)
+
+        if filters.get('room'):
+            queryset = queryset.filter(slot_room_id=filters['room'].pk)
+
+        if filters.get('status'):
+            queryset = queryset.filter(status__in=filters['status'])
+        else:
+            queryset = queryset.exclude(status=models.TechRequirement.Status.WONT_DO)
+
+        return queryset
+
+    def get_table_kwargs(self):
+        kwargs = super().get_table_kwargs()
+        kwargs['rooms'] = {room.pk: str(room) for room in self.request.event.rooms.all()}
+        return kwargs
 
     @context
+    @cached_property
     def filter_form(self):
-        return forms.UpcomingFilter(self.request.GET)
+        return forms.TechRequirementFilter.from_query(
+            self.request.GET, self.request.event, self.request.user
+        )
 
 
-class BaseTechRiderEdit(PermissionRequired, CreateOrUpdateView):
+class TechRequirementDetail(PermissionRequired, DetailView):
     permission_required = samaware.REQUIRED_PERMISSIONS
-    model = models.TechRider
-    form_class = forms.TechRiderForm
+    model = models.TechRequirement
+    template_name = 'samaware/tech_requirement_detail.html'
+    context_object_name = 'requirement'
+
+    def get_queryset(self):
+        return models.TechRequirement.objects.filter(event=self.request.event).select_related(
+            'submission__event', 'team', 'author'
+        )
+
+    def get_permission_object(self):
+        return self.get_object().submission
+
+    def get_context_data(self, **kwargs):
+        data = super().get_context_data(**kwargs)
+
+        data['comments'] = self.object.comments.select_related('author')
+        data['comment_form'] = forms.TechRequirementCommentForm()
+        data['slot'] = (
+            self.object.submission.slots.filter(schedule__version__isnull=True, start__isnull=False)
+            .select_related('room')
+            .order_by('start', 'pk')
+            .first()
+        )
+        data['can_moderate_comments'] = self.request.user.has_perm(
+            'orga.change_settings', self.request.event
+        )
+
+        return data
+
+
+class TechRequirementEdit(PermissionRequired, CreateOrUpdateView):
+    permission_required = samaware.REQUIRED_PERMISSIONS
+    model = models.TechRequirement
+    form_class = forms.TechRequirementForm
+    template_name = 'samaware/tech_requirement_edit.html'
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.object = None
+
+    def get_object(self, _queryset=None):
+        if self.object is not None:
+            return self.object
+        if 'pk' in self.kwargs:
+            queryset = models.TechRequirement.objects.select_related('submission__event', 'author')
+            return queryset.get(pk=self.kwargs['pk'], event=self.request.event)
+        return None
 
     def get_permission_object(self):
         obj = self.get_object()
@@ -184,54 +268,97 @@ class BaseTechRiderEdit(PermissionRequired, CreateOrUpdateView):
         else:
             return self.request.event
 
-    def form_valid(self, form, _skip_logging=False):
-        self.object = form.save(commit=False)
-        self.object.event = self.request.event
-        self.object.author = self.request.user
-
-        self.object.save()
-
-        return HttpResponseRedirect(self.get_success_url())
-
-
-class TechRiderEdit(BaseTechRiderEdit):
-    template_name = 'samaware/tech_rider_edit.html'
-
-    def get_object(self, queryset=None):
-        if self.object is not None:
-            return self.object
-
-        if queryset is None:
-            queryset = self.get_queryset()
-
-        if 'pk' in self.kwargs:
-            return queryset.get(pk=self.kwargs['pk'], event=self.request.event)
-        else:
-            return None
-
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
 
-        submissions_filter = Q(state__in=SubmissionStates.accepted_states) | Q(
-            pending_state__in=SubmissionStates.accepted_states
-        )
+        submission_queryset = queries.get_accepted_submissions(self.request.event)
         if self.object:
-            submissions_filter |= Q(pk=self.object.submission.pk)
-        kwargs['submission_queryset'] = self.request.event.submissions.filter(submissions_filter)
+            submission_queryset |= self.request.event.submissions.filter(pk=self.object.submission.pk)
+        kwargs['submission_queryset'] = submission_queryset
+        kwargs['team_queryset'] = queries.get_requirement_teams(self.request.event)
+
+        if not self.object and 'submission' in self.request.GET:
+            submission = submission_queryset.filter(code__iexact=self.request.GET['submission']).first()
+            if submission:
+                kwargs['submission_initial'] = submission
 
         return kwargs
 
+    def get_context_data(self, **kwargs):
+        data = super().get_context_data(**kwargs)
+        data['late_change_warning'] = self.object.get_late_change_warning() if self.object else None
+        data['has_requirement_teams'] = data['form'].fields['team'].queryset.exists()
+        if not data['has_requirement_teams']:
+            data['can_configure_teams'] = self.request.user.has_perm(
+                'orga.change_settings', self.request.event
+            )
+        return data
 
-class TechRiderDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
+    def form_valid(self, form, _skip_logging=False):
+        previous_status = None
+        if self.object:
+            previous_status = self.object.apply_edit_status(form.changed_data)
+
+        self.object = form.save(commit=False)
+        self.object.event = self.request.event
+        if not self.object.pk:
+            self.object.author = self.request.user
+
+        self.object.save()
+
+        if previous_status is not None:
+            if 'team' in form.changed_data:
+                message = _(
+                    'The status was automatically changed from {old} to {new} because the team was changed.'
+                )
+            else:
+                message = _(
+                    'The status was automatically changed from {old} to {new} because the title or text '
+                    'was changed.'
+                )
+            status_enum = models.TechRequirement.Status
+            # Single `<span>`, as pretalx renders messages in flex containers that split up inline markup
+            messages.info(
+                self.request,
+                format_html(
+                    '<span>{}</span>',
+                    format_html(
+                        message,
+                        old=format_html('<em>{}</em>', status_enum(previous_status).label),
+                        new=format_html('<em>{}</em>', status_enum(self.object.status).label),
+                    ),
+                ),
+            )
+
+        if self.object.status in self.object.LATE_CHANGE_STATUSES and (
+            warning := self.object.get_late_change_warning()
+        ):
+            messages.warning(self.request, warning)
+
+        return HttpResponseRedirect(self.get_success_url())
+
+    def get_success_url(self):
+        return reverse(
+            'plugins:samaware:tech_requirement_detail',
+            kwargs={'event': self.request.event.slug, 'pk': self.object.pk},
+        )
+
+
+class TechRequirementDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
     permission_required = samaware.REQUIRED_PERMISSIONS
-    model = models.TechRider
+    model = models.TechRequirement
+
+    def get_queryset(self):
+        return models.TechRequirement.objects.filter(event=self.request.event).select_related(
+            'submission__event'
+        )
 
     def get_permission_object(self):
         return self.get_object().submission
 
     @property
     def action_object_name(self):
-        return _('Tech Rider for:') + ' ' + self.get_object().submission.title
+        return _('Tech Requirement') + ': ' + self.get_object().title
 
     @property
     def action_back_url(self):
@@ -239,7 +366,118 @@ class TechRiderDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
 
     @property
     def success_url(self):
-        return reverse('plugins:samaware:tech_rider_list', kwargs={'event': self.get_object().event.slug})
+        return reverse('plugins:samaware:tech_requirement_list', kwargs={'event': self.request.event.slug})
+
+    def get(self, request, *args, **kwargs):
+        self.object = self.get_object()
+        if warning := self.object.get_late_change_warning():
+            messages.warning(request, warning)
+        return super().get(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        warning = self.object.get_late_change_warning()
+        response = super().form_valid(form)
+        if warning:
+            messages.warning(self.request, warning)
+        return response
+
+
+class TechRequirementStatusChange(PermissionRequired, View):
+    permission_required = samaware.REQUIRED_PERMISSIONS
+    http_method_names = ['post']
+
+    def get_object(self):
+        # The redirect uses the Requirement's Event; pretalx checks permissions on the Submission's Event
+        queryset = models.TechRequirement.objects.filter(event=self.request.event).select_related(
+            'event', 'submission__event'
+        )
+        return get_object_or_404(queryset, pk=self.kwargs['pk'])
+
+    def get_permission_object(self):
+        return self.get_object().submission
+
+    def post(self, request, *_args, **_kwargs):
+        requirement = self.get_object()
+        form = forms.TechRequirementStatusForm(request.POST)
+        if not form.is_valid():
+            return HttpResponseBadRequest(_('Invalid status'))
+
+        requirement.status = form.cleaned_data['status']
+        requirement.save(update_fields=['status', 'updated'])
+
+        if requirement.status in requirement.LATE_CHANGE_STATUSES and (
+            warning := requirement.get_late_change_warning()
+        ):
+            messages.warning(request, warning)
+
+        return HttpResponseRedirect(requirement.get_absolute_url())
+
+
+class TechRequirementCommentCreate(PermissionRequired, View):
+    permission_required = samaware.REQUIRED_PERMISSIONS
+    http_method_names = ['post']
+
+    def get_object(self):
+        # The redirect uses the Requirement's Event; pretalx checks permissions on the Submission's Event
+        queryset = models.TechRequirement.objects.filter(event=self.request.event).select_related(
+            'event', 'submission__event'
+        )
+        return get_object_or_404(queryset, pk=self.kwargs['pk'])
+
+    def get_permission_object(self):
+        return self.get_object().submission
+
+    def post(self, request, *_args, **_kwargs):
+        requirement = self.get_object()
+        form = forms.TechRequirementCommentForm(request.POST)
+
+        if form.is_valid():
+            comment = form.save(commit=False)
+            comment.requirement = requirement
+            comment.author = request.user
+            comment.save()
+
+            if warning := requirement.get_late_change_warning():
+                messages.warning(request, warning)
+
+            return HttpResponseRedirect(requirement.get_absolute_url() + f'#comment-{comment.pk}')
+
+        messages.error(request, _('The comment could not be saved. Please enter a text.'))
+        return HttpResponseRedirect(requirement.get_absolute_url())
+
+
+class TechRequirementCommentDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
+    permission_required = samaware.REQUIRED_PERMISSIONS
+    model = models.TechRequirementComment
+
+    def get_queryset(self):
+        comments = models.TechRequirementComment.objects.filter(requirement__event=self.request.event)
+        # The back link and moderation check use the Requirement's Event; pretalx uses the Submission's
+        return comments.select_related('author', 'requirement__event', 'requirement__submission__event')
+
+    def get_permission_object(self):
+        return self.get_object().requirement.submission
+
+    def has_permission(self):
+        return super().has_permission() and self.get_object().can_be_deleted_by(self.request.user)
+
+    @property
+    def action_object_name(self):
+        comment = self.get_object()
+        author = comment.author.get_display_name() if comment.author else _('Unknown author')
+        return _('Comment by {author} on Tech Requirement "{title}"').format(
+            author=author, title=comment.requirement.title
+        )
+
+    @property
+    def action_back_url(self):
+        return self.get_object().requirement.get_absolute_url()
+
+    def get_success_url(self):
+        return reverse(
+            'plugins:samaware:tech_requirement_detail',
+            kwargs={'event': self.request.event.slug, 'pk': self.object.requirement_id},
+        )
 
 
 class CareMessageList(EventPermissionRequired, SingleTableMixin, ListView):
@@ -344,6 +582,24 @@ class CareMessageDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
         return reverse('plugins:samaware:care_message_list', kwargs={'event': self.get_object().event.slug})
 
 
+class SamAwareSettingsView(EventPermissionRequired, FormView):
+    permission_required = 'orga.change_settings'
+    form_class = forms.SamAwareSettingsForm
+    template_name = 'samaware/settings.html'
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['event'] = self.request.event
+        return kwargs
+
+    def form_valid(self, form):
+        form.save()
+        return super().form_valid(form)
+
+    def get_success_url(self):
+        return self.request.path
+
+
 class SearchFragment(EventPermissionRequired, TemplateView):
     permission_required = samaware.REQUIRED_PERMISSIONS
     template_name = 'samaware/fragments/search_result.html'
@@ -393,54 +649,5 @@ class InternalNotesFragment(PermissionRequired, UpdateView):
         data = self.get_context_data()
         data['show_form'] = False
         data['content'] = linebreaks_filter(self.object.internal_notes)
-
-        return self.render_to_response(data)
-
-
-class TechRiderFragment(BaseTechRiderEdit):
-    slug_url_kwarg = 'code'
-    template_name = 'samaware/fragments/form_or_content.html'
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.object = None
-        self.submission = None
-
-    def get_object(self, queryset=None):
-        if self.object is not None:
-            return self.object
-
-        if queryset is None:
-            queryset = self.get_queryset()
-
-        self.submission = Submission.objects.get(
-            code=self.kwargs[self.slug_url_kwarg], event=self.request.event
-        )
-        return queryset.filter(submission=self.submission, event=self.request.event).first()
-
-    def get_context_data(self, **kwargs):
-        data = super().get_context_data(**kwargs)
-
-        data['headline'] = _('Tech Rider')
-        data['show_form'] = True
-        data['fragment_target'] = self.request.path
-
-        return data
-
-    def get_form_kwargs(self):
-        kwargs = super().get_form_kwargs()
-
-        kwargs['submission_initial'] = self.submission
-        kwargs['submission_queryset'] = Submission.objects.filter(pk=self.submission.pk)
-        kwargs['hide_submission_field'] = True
-
-        return kwargs
-
-    def form_valid(self, form, _skip_logging=False):
-        super().form_valid(form)
-
-        data = self.get_context_data()
-        data['show_form'] = False
-        data['content'] = rich_text_filter(self.object.text)
 
         return self.render_to_response(data)

@@ -1,0 +1,72 @@
+{% extends "orga/base.html" %}
+
+{% load i18n %}
+
+{% block extra_title %}{% if object %}{% translate 'Edit Tech Requirement' %}{% else %}{% translate 'New Tech Requirement' %}{% endif %} :: SamAware :: {% endblock extra_title %}
+
+{% block content %}
+
+<h2 class="d-flex align-items-center">
+    {% if object %}
+    <span>{% translate 'Edit Tech Requirement' %}</span>
+    <p class="ml-auto">
+        <a href="{% url 'plugins:samaware:talk_overview' event=request.event.slug code=object.submission.code %}" class="btn btn-outline-info mt-2">
+            <i class="fa fa-info-circle" aria-hidden="true"></i>
+            &nbsp;{% translate 'Show Talk' %}
+        </a>
+    </p>
+    {% else %}
+    <span>{% translate 'New Tech Requirement' %}</span>
+    {% endif %}
+</h2>
+
+{% if late_change_warning %}
+<div class="alert alert-warning" role="alert">
+    {{ late_change_warning }}
+</div>
+{% endif %}
+
+{% if not has_requirement_teams %}
+<div class="alert alert-warning" role="alert">
+    {% translate 'No teams are configured for Tech Requirements.' %}<br/>
+    {% if can_configure_teams %}
+    <a href="{% url 'plugins:samaware:settings' event=request.event.slug %}">{% translate 'Configure teams in SamAware settings' %}</a>.
+    {% else %}
+    {% translate 'Ask an event organiser with access to the event settings to configure a team.' %}
+    {% endif %}
+</div>
+{% endif %}
+
+<form method="POST" class="mt-3" novalidate="novalidate">
+    {% if object %}
+    <div class="row mb-3">
+        <div class="col-md-3 text-right pr-0"><strong>{% translate 'Author' %}</strong></div>
+        <div class="col-md-9">{{ object.author }}</div>
+    </div>
+    <div class="row mb-3">
+        <div class="col-md-3 text-right pr-0"><strong>{% translate 'Last updated' %}</strong></div>
+        <div class="col-md-9">{{ object.updated|date:'SHORT_DATETIME_FORMAT' }}</div>
+    </div>
+    {% endif %}
+
+    {% csrf_token %}
+    {{ form }}
+
+    <div class="submit-group">
+        {% if object %}
+        <a href="{% url 'plugins:samaware:tech_requirement_delete' event=request.event.slug pk=object.pk %}" class="btn btn-lg btn-danger">
+            {% translate 'Delete' %}
+        </a>
+        <a href="{{ object.get_absolute_url }}" class="btn btn-lg btn-outline-info ml-auto mr-2">
+            {% translate 'Back' %}
+        </a>
+        {% endif %}
+
+        <button type="submit" class="btn btn-lg btn-success{% if not object %} ml-auto{% endif %}"{% if not has_requirement_teams %} disabled="disabled"{% endif %}>
+            <i class="fa fa-check" aria-hidden="true"></i>
+            {% translate 'Save' %}
+        </button>
+    </div>
+</form>
+
+{% endblock content %}

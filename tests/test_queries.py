@@ -13,6 +13,20 @@ from .lib import SamawareTestCase
 
 
 class QueriesTest(SamawareTestCase):
+    def test_event_teams_with_all_events_and_saved_limits(self):
+        with scopes_disabled():
+            other_event = Event.objects.get(pk=self.event.pk)
+            other_event.pk = None
+            other_event.slug = 'samawarecon-2'
+            other_event.save()
+
+            team = self.event.organiser.teams.get(name='Stage Management')
+            team.limit_events.add(self.event, other_event)
+
+            teams = list(queries.get_event_teams(self.event))
+
+        self.assertEqual([team.name for team in teams], ['Stage Management', 'VOC'])
+
     def test_all_speakers(self):
         with scope(event=self.event):
             speakers = queries.get_all_speakers(self.event)

@@ -3,8 +3,11 @@ from itertools import chain
 from django.db.models import Q
 from django.utils import timezone
 from django_scopes import scopes_disabled
+from pretalx.event.models import Team
 from pretalx.person.models import SpeakerProfile
 from pretalx.submission.models.submission import Submission, SubmissionManager, SubmissionStates
+
+from .models import SamAwareSettings, TechRequirement
 
 
 def get_accepted_submissions(event):
@@ -16,6 +19,36 @@ def get_accepted_submissions(event):
     return event.submissions.filter(
         Q(state__in=SubmissionStates.accepted_states) | Q(pending_state__in=SubmissionStates.accepted_states)
     )
+
+
+def get_event_teams(event):
+    """
+    Returns the pretalx Teams that apply to the given Event, ordered by name.
+    """
+
+    # `event.teams` can return duplicates for Teams with `all_events=True` that still have multiple
+    # `limit_events` entries, because its query joins those entries even though they no longer restrict the
+    # Team's Events
+    return Team.objects.filter(pk__in=event.teams.values('pk')).order_by('name')
+
+
+def get_requirement_teams(event):
+    """
+    Returns the pretalx Teams selected for Tech Requirements in the Event's SamAware settings, restricted to
+    Teams that apply to the Event, ordered by name.
+    """
+
+    selected = SamAwareSettings.for_event(event).requirement_teams.all()
+    return get_event_teams(event).filter(pk__in=selected.values('pk'))
+
+
+def get_submissions_with_tech_requirements(event):
+    """
+    Returns the Submissions of the Event that have at least one Tech Requirement which isn't "Won't do".
+    """
+
+    requirements = TechRequirement.objects.filter(event=event).exclude(status=TechRequirement.Status.WONT_DO)
+    return event.submissions.filter(pk__in=requirements.values('submission'))
 
 
 def get_all_speakers(event):

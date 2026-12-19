@@ -15,7 +15,9 @@ SamAware enhances the pretalx orga interface with these features:
 - Incremental search for talks by title or speaker name
 - Overview page for each talk gathering the relevant submission and speaker information
 - List of talks with "Don't record" setting
-- Tech Riders for talks with special technical requirements
+- Lightweight task tracking for talk-specific technical requirements:
+  - Assign each requirement to a pretalx team and follow its progress
+  - Keep related discussion in one place
 - Speaker Care Messages with internal information on a speaker that will be displayed prominently when accessing them or their talks
 
 ## Installation
@@ -33,7 +35,7 @@ Afterward, restart pretalx.
 
 SamAware should now appear in the pretalx orga interface of your Event under "Settings" / "Plugins" / "Features".
 You can enable it there for each Event.
-It requires no configuration.
+Before creating or editing Tech Requirements, select at least one eligible team under "Settings" / "SamAware" for the Event.
 
 ## Development
 ### Dev Environment Setup

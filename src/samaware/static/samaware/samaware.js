@@ -2,9 +2,9 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
-    document.querySelectorAll('.samaware-list-filter input[type="checkbox"]').forEach((checkbox) => {
-        checkbox.addEventListener('change', () => {
-            checkbox.form.submit()
+    document.querySelectorAll('.samaware-list-filter input[type="checkbox"], .samaware-list-filter select').forEach((input) => {
+        input.addEventListener('change', () => {
+            input.form.submit()
         })
     })
 

@@ -82,9 +82,122 @@
         margin-top: 0.25em;
         margin-right: 1em;
     }
+
+    /* Lay out the filters in a row, wrapping on narrow screens */
+    &, > div, fieldset, #id_status, #id_status > div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5em 1.5em;
+    }
+
+    select {
+        width: auto;
+    }
+
+    legend {
+        width: auto;
+        margin: 0;
+        border: none;
+        font-size: inherit;
+        font-weight: bold;
+    }
 }
 
 .samaware-flag-icon {
     margin-right: 2px;
     width: 16px;
+}
+
+/* Tech Requirement statuses
+ *
+ * The status dropdown reuses pretalx's `details.submission-state-dropdown` styles, which are driven by
+ * these CSS variables. So we only have to define a colour per status here.
+ */
+
+.samaware-requirement-status-new {
+    --submission-color-primary: var(--color-info);
+    --submission-color-secondary: var(--color-info);
+    --highlight-color: var(--color-info);
+}
+
+.samaware-requirement-status-needs_info {
+    --submission-color-primary: var(--color-danger);
+    --submission-color-secondary: var(--color-danger);
+    --highlight-color: var(--color-danger);
+}
+
+.samaware-requirement-status-processed {
+    --submission-color-primary: var(--color-success);
+    --submission-color-secondary: var(--color-success);
+    --highlight-color: var(--color-success);
+}
+
+.samaware-requirement-status-updated {
+    --submission-color-primary: var(--color-warning);
+    --submission-color-secondary: var(--color-warning);
+    --highlight-color: var(--color-warning);
+}
+
+.samaware-requirement-status-wont_do {
+    --submission-color-primary: var(--color-grey);
+    --submission-color-secondary: var(--color-grey);
+    --highlight-color: var(--color-grey);
+}
+
+.samaware-requirement-team {
+    background-color: var(--color-grey-lightest);
+    color: var(--color-text);
+}
+
+.samaware-requirement-list li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    margin-bottom: 0.5em;
+}
+
+/*
+ * Menu items in the status dropdown are buttons in small forms, so they need to look like pretalx's
+ * `a.dropdown-item` links
+ */
+details.submission-state-dropdown .dropdown-content form {
+    margin: 0;
+}
+
+details.submission-state-dropdown .dropdown-content button.dropdown-item {
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    color: var(--submission-color-primary);
+
+    &:hover {
+        background-color: var(--submission-color-primary);
+        color: white;
+    }
+}
+
+.samaware-sensitive {
+    background-color: color-mix(in srgb, var(--color-warning), white 85%);
+    background-image: repeating-linear-gradient(
+        135deg,
+        var(--color-warning),
+        var(--color-warning) 6px,
+        transparent 6px,
+        transparent 12px
+    );
+    background-repeat: no-repeat;
+    background-size: 8px 100%;
+    background-position: left top;
+}
+
+/* Keep content clear of the striped border */
+li.samaware-sensitive, tr.samaware-sensitive > td:first-child {
+    padding-left: calc(8px + 0.5em);
+}
+
+.samaware-sensitive-badge {
+    --highlight-color: var(--color-warning);
 }

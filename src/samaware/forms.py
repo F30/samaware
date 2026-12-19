@@ -1,10 +1,14 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
-from django_scopes.forms import SafeModelChoiceField
+from django_scopes.forms import SafeModelChoiceField, SafeModelMultipleChoiceField
+from pretalx.common.forms.renderers import InlineFormRenderer
 from pretalx.common.forms.widgets import EnhancedSelect
+from pretalx.event.models import Team
+from pretalx.schedule.models import Room
 from pretalx.submission.models import Submission
 
-from .models import SamAwareSettings, SpeakerCareMessage, TechRider
+from . import queries
+from .models import SamAwareSettings, SpeakerCareMessage, TechRequirement, TechRequirementComment
 
 
 class SubmissionChoiceField(SafeModelChoiceField):
@@ -17,6 +21,19 @@ class SpeakerChoiceField(SafeModelChoiceField):
         return obj.get_display_name()
 
 
+class TeamChoiceField(SafeModelChoiceField):
+    def label_from_instance(self, obj):
+        return obj.name
+
+
+class LabelFirstCheckboxSelectMultiple(forms.CheckboxSelectMultiple):
+    """
+    Renders each option's label before its checkbox, like the single checkboxes in the filter forms.
+    """
+
+    option_template_name = 'samaware/widgets/label_first_option.html'
+
+
 class UpcomingFilter(forms.Form):
     # Restore Django's default renderer, which gets overwritten globally by pretalx
     default_renderer = forms.renderers.DjangoTemplates
@@ -25,7 +42,68 @@ class UpcomingFilter(forms.Form):
 
 
 class NoRecordingFilter(UpcomingFilter):
-    no_rider = forms.BooleanField(label=_('Without Tech Rider only'), label_suffix='', required=False)
+    no_requirement = forms.BooleanField(
+        label=_('Without Tech Requirement only'), label_suffix='', required=False
+    )
+
+
+class TechRequirementFilter(UpcomingFilter):
+    """
+    Filters for TechRequirementList.
+    """
+
+    DEFAULTS = {'only_future': 'on', 'own_teams': 'on'}
+
+    # Marker to tell a first visit (no query string) apart from unchecked options, which send nothing
+    filtered = forms.CharField(widget=forms.HiddenInput, initial='1', required=False)
+    only_future = forms.BooleanField(
+        label=_('Only future talks'),
+        label_suffix='',
+        required=False,
+        widget=forms.CheckboxInput(attrs={'title': _('Includes unscheduled talks')}),
+    )
+    own_teams = forms.BooleanField(label=_('Only my teams'), label_suffix='', required=False)
+    team = TeamChoiceField(
+        queryset=Team.objects.none(), label=_('Team'), empty_label=_('All teams'), required=False
+    )
+    room = SafeModelChoiceField(
+        queryset=Room.objects.none(), label=_('Room'), empty_label=_('All rooms'), required=False
+    )
+    status = forms.MultipleChoiceField(
+        label=_('Status'),
+        choices=TechRequirement.Status.choices,
+        widget=LabelFirstCheckboxSelectMultiple,
+        required=False,
+    )
+
+    def __init__(self, *args, **kwargs):
+        self.event = kwargs.pop('event')
+        self.user = kwargs.pop('user')
+        super().__init__(*args, **kwargs)
+
+        # The safe fields start out empty, so their querysets are set afterwards
+        self.fields['team'].queryset = queries.get_requirement_teams(self.event)
+        self.fields['room'].queryset = self.event.rooms.all()
+
+        if not queries.get_requirement_teams(self.event).filter(members=self.user).exists():
+            del self.fields['own_teams']
+
+    @classmethod
+    def from_query(cls, query_dict, event, user):
+        """
+        Binds the form to a query string.
+
+        Without the "filtered" marker (first visit or a link without filters), the default options are
+        added to the data. The marker is added as well, so unchecking a default option sticks.
+        """
+
+        data = query_dict.copy()
+        if 'filtered' not in data:
+            data['filtered'] = '1'
+            for key, value in cls.DEFAULTS.items():
+                data.setdefault(key, value)
+
+        return cls(data, event=event, user=user)
 
 
 class InternalNotesForm(forms.ModelForm):
@@ -36,49 +114,43 @@ class InternalNotesForm(forms.ModelForm):
         fields = ['internal_notes']
 
 
-class TechRiderForm(forms.ModelForm):
+class TechRequirementForm(forms.ModelForm):
     class Meta:
-        model = TechRider
-        fields = ['submission', 'text']
+        model = TechRequirement
+        fields = ['submission', 'team', 'title', 'text', 'sensitive']
         field_classes = {
             'submission': SubmissionChoiceField,
+            'team': TeamChoiceField,
         }
         widgets = {'submission': EnhancedSelect()}
+        help_texts = {
+            'team': _('Assignment sets who is responsible, not who can access the requirement.'),
+        }
 
     def __init__(self, *args, **kwargs):
         submission_queryset = kwargs.pop('submission_queryset')
         submission_initial = kwargs.pop('submission_initial', None)
-        hide_submission_field = kwargs.pop('hide_submission_field', False)
+        team_queryset = kwargs.pop('team_queryset')
 
         super().__init__(*args, **kwargs)
 
         self.fields['submission'].queryset = submission_queryset
         if submission_initial:
             self.fields['submission'].initial = submission_initial
-        if hide_submission_field:
-            self.fields['submission'].widget = self.fields['submission'].hidden_widget()
+        self.fields['team'].queryset = team_queryset
+        self.fields['team'].required = True
 
 
-class SubmissionTechRiderForm(forms.ModelForm):
-    """
-    Tech rider form embedded into the orga Submission form, bound to a fixed Submission.
-    """
+class TechRequirementStatusForm(forms.Form):
+    status = forms.ChoiceField(choices=TechRequirement.Status.choices)
+
+
+class TechRequirementCommentForm(forms.ModelForm):
+    default_renderer = InlineFormRenderer
 
     class Meta:
-        model = TechRider
+        model = TechRequirementComment
         fields = ['text']
-
-    def __init__(self, *args, submission, author, **kwargs):
-        kwargs['instance'] = TechRider.objects.filter(submission=submission).first()
-        super().__init__(*args, **kwargs)
-        self.instance.submission = submission
-        self.instance.event = submission.event
-        self.instance.author = author
-
-    def save(self, commit=True):
-        if not self.instance.pk and not self.cleaned_data['text']:
-            return self.instance
-        return super().save(commit=commit)
 
 
 class CareMessageForm(forms.ModelForm):
@@ -104,9 +176,16 @@ class CareMessageForm(forms.ModelForm):
 class SamAwareSettingsForm(forms.ModelForm):
     class Meta:
         model = SamAwareSettings
-        fields = []
+        fields = ['requirement_teams']
+        field_classes = {
+            'requirement_teams': SafeModelMultipleChoiceField,
+        }
+        widgets = {'requirement_teams': forms.CheckboxSelectMultiple}
+        labels = {'requirement_teams': _('Teams that can be assigned to Tech Requirements')}
 
     def __init__(self, *args, **kwargs):
         event = kwargs.pop('event')
-        self.instance, _ = SamAwareSettings.objects.get_or_create(event=event)
+        self.instance = SamAwareSettings.for_event(event)
         super().__init__(*args, **kwargs, instance=self.instance)
+        teams = queries.get_event_teams(event)
+        self.fields['requirement_teams'].queryset = teams.select_related('organiser')

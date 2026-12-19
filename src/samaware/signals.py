@@ -3,11 +3,16 @@ from django.template.loader import render_to_string
 from django.urls import resolve, reverse
 from django.utils.translation import gettext as _
 from pretalx.common.signals import EventPluginSignal
-from pretalx.orga.signals import html_above_orga_page, nav_event, submission_form
+from pretalx.orga.signals import (
+    html_above_orga_page,
+    html_below_orga_page,
+    nav_event,
+    nav_event_settings,
+)
 
 import samaware
 
-from . import forms, queries
+from . import queries
 
 speaker_html = EventPluginSignal()
 submission_html = EventPluginSignal()
@@ -56,18 +61,38 @@ def navbar_info(sender, request, **kwargs):  # noqa: ARG001
                     'active': url.namespace == 'plugins:samaware' and url.url_name == 'no_recording',
                 },
                 {
-                    'label': _('Tech Riders'),
-                    'url': reverse('plugins:samaware:tech_rider_list', kwargs={'event': request.event.slug}),
-                    'active': url.namespace == 'plugins:samaware' and url.url_name == 'tech_rider_list',
+                    'label': _('Tech Requirements'),
+                    'url': reverse(
+                        'plugins:samaware:tech_requirement_list', kwargs={'event': request.event.slug}
+                    ),
+                    'active': url.namespace == 'plugins:samaware'
+                    and url.url_name.startswith('tech_requirement'),
                 },
                 {
                     'label': _('Speaker Care Messages'),
                     'url': reverse(
                         'plugins:samaware:care_message_list', kwargs={'event': request.event.slug}
                     ),
-                    'active': url.namespace == 'plugins:samaware' and url.url_name == 'care_message_list',
+                    'active': url.namespace == 'plugins:samaware'
+                    and url.url_name.startswith('care_message'),
                 },
             ],
+        }
+    ]
+
+
+@receiver(nav_event_settings, dispatch_uid='samaware_nav_settings')
+def navbar_settings(sender, request, **kwargs):  # noqa: ARG001
+    if not request.user.has_perm('orga.change_settings', request.event):
+        return []
+
+    url = resolve(request.path_info)
+
+    return [
+        {
+            'label': 'SamAware',
+            'url': reverse('plugins:samaware:settings', kwargs={'event': request.event.slug}),
+            'active': url.namespace == 'plugins:samaware' and url.url_name == 'settings',
         }
     ]
 
@@ -94,6 +119,33 @@ def samaware_above_orga_page(sender, request, **kwargs):  # noqa: ARG001
     is_speaker_page = url.url_name == SPEAKER_URL_NAME
     return _talk_overview_buttons_html(request, code, is_speaker_page) + _care_messages_html(
         request, code, is_speaker_page
+    )
+
+
+@receiver(html_below_orga_page, dispatch_uid='samaware_below_orga_page')
+def samaware_below_orga_page(sender, request, **kwargs):  # noqa: ARG001
+    url = request.resolver_match
+    if not url or url.namespace != 'orga' or url.url_name != 'submissions.content.view':
+        return ''
+
+    if not request.user.has_perm(samaware.REQUIRED_PERMISSIONS, request.event):
+        return ''
+
+    submission_code = url.kwargs['code']
+    requirements = request.event.tech_requirements.filter(
+        submission__code__iexact=submission_code
+    ).select_related('team')
+    can_add_requirement = (
+        queries.get_accepted_submissions(request.event).filter(code__iexact=submission_code).exists()
+    )
+    return render_to_string(
+        'samaware/fragments/submission_tech_requirements.html',
+        {
+            'tech_requirements': requirements,
+            'submission_code': submission_code,
+            'can_add_requirement': can_add_requirement,
+        },
+        request=request,
     )
 
 
@@ -134,16 +186,3 @@ def _talk_overview_buttons_html(request, code, is_speaker_page):
     return render_to_string(
         'samaware/fragments/talk_overview_buttons.html', {'talks': talks}, request=request
     )
-
-
-@receiver(submission_form)
-def submission_form_extensions(sender, request, instance, **kwargs):  # noqa: ARG001
-    tech_rider_form = forms.SubmissionTechRiderForm(
-        data=request.POST if request.method == 'POST' else None,
-        submission=instance,
-        author=request.user,
-        prefix='samaware_tech_rider',
-    )
-    tech_rider_form.label = 'SamAware ' + _('Tech Rider')
-
-    return [tech_rider_form]

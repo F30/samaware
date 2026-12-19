@@ -79,35 +79,38 @@ class NoRecordingTable(django_tables2.Table):
             self.columns.hide('track')
 
 
-def _get_tech_rider_link(record):
-
-    return reverse(
-        'plugins:samaware:tech_rider_update',
-        kwargs={'event': record.submission.event.slug, 'pk': record.submission.tech_rider.pk},
-    )
-
-
-class TechRiderTable(django_tables2.Table):
-    submission = django_tables2.Column(
+class TechRequirementTable(django_tables2.Table):
+    talk = django_tables2.Column(
         accessor='submission__title',
         verbose_name=_('Talk'),
-        linkify=_get_tech_rider_link,
     )
-    updated = django_tables2.DateTimeColumn(
-        accessor='submission__tech_rider__updated',
-        verbose_name=_('Updated'),
+    slot_start = django_tables2.DateTimeColumn(verbose_name=_('Start'))
+    room = django_tables2.Column(
+        accessor='slot_room_id', verbose_name=_('Room'), empty_values=(), orderable=False
     )
-    text = django_tables2.TemplateColumn(
-        accessor='submission__tech_rider__text',
+    team = django_tables2.Column(verbose_name=_('Team'), empty_values=())
+    title = django_tables2.Column(verbose_name=_('Title'), linkify=True)
+    status = django_tables2.TemplateColumn(
+        template_name='samaware/table_cols/tech_requirement_status.html',
+        verbose_name=_('Status'),
         orderable=False,
-        linkify=_get_tech_rider_link,
-        template_name='samaware/table_cols/truncate_text.html',
     )
 
     class Meta:
-        model = TalkSlot
-        fields = ('submission', 'start', 'room', 'updated', 'text')
-        order_by = 'submission'
+        model = models.TechRequirement
+        fields = ('talk', 'title', 'team', 'status', 'slot_start', 'room')
+        order_by = 'slot_start'
+        row_attrs = {'class': lambda record: 'samaware-sensitive' if record.sensitive else ''}
+
+    def __init__(self, *args, rooms, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.rooms = rooms
+
+    def render_room(self, record):
+        return self.rooms.get(record.slot_room_id, '')
+
+    def render_team(self, record):
+        return record.team.name if record.team else ''
 
 
 class CareMessageTable(django_tables2.Table):

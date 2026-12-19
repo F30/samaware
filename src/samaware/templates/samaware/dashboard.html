@@ -52,15 +52,18 @@
         </a>
     </div>
     <div class="dashboard-block-wrapper">
-        <a href="{% url 'plugins:samaware:tech_rider_list' event=request.event.slug %}" class="dashboard-block dashboard-block-extended">
-            <h1>{{ tech_riders.count }}</h1>
+        <a href="{% url 'plugins:samaware:tech_requirement_list' event=request.event.slug %}?filtered=1&only_future=on" class="dashboard-block dashboard-block-extended">
+            <h1>{{ tech_requirements.count }}</h1>
             <div class="dashboard-description">
-                {% translate 'tech riders' %}
+                {% translate 'tech requirements for upcoming talks' %}
             </div>
         </a>
         <div class="dashboard-block-extension">
-            <a href="{% url 'plugins:samaware:tech_rider_list' event=request.event.slug %}?upcoming=on" class="dashboard-block-addon dashboard-block-addon-info">
-                {% translate 'next 4 hours' %}: {{ tech_riders_4h.count }}
+            <a href="{% url 'plugins:samaware:tech_requirement_list' event=request.event.slug %}?filtered=1&only_future=on&upcoming=on" class="dashboard-block-addon dashboard-block-addon-info">
+                {% translate 'next 4 hours' %}: {{ tech_requirements_4h.count }}
+            </a>
+            <a href="{% url 'plugins:samaware:tech_requirement_list' event=request.event.slug %}?filtered=1&only_future=on&status=needs_info" class="dashboard-block-addon dashboard-block-addon-{{ tech_requirements_needs_info.count | count_class }}">
+                {% translate 'needs info' %}: {{ tech_requirements_needs_info.count }}
             </a>
         </div>
     </div>
@@ -75,8 +78,8 @@
             <a href="{% url 'plugins:samaware:no_recording' event=request.event.slug %}?upcoming=on" class="dashboard-block-addon dashboard-block-addon-info">
                 {% translate 'next 4 hours' %}: {{ no_recording_slots_4h.count }}
             </a>
-            <a href="{% url 'plugins:samaware:no_recording' event=request.event.slug %}?no_rider=on" class="dashboard-block-addon dashboard-block-addon-{{ no_recording_no_rider_slots.count | count_class }}">
-                {% translate 'without tech rider' %}: {{ no_recording_no_rider_slots.count }}
+            <a href="{% url 'plugins:samaware:no_recording' event=request.event.slug %}?no_requirement=on" class="dashboard-block-addon dashboard-block-addon-{{ no_recording_no_requirement_slots.count | count_class }}">
+                {% translate 'without tech requirement' %}: {{ no_recording_no_requirement_slots.count }}
             </a>
         </div>
     </div>
