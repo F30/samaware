@@ -18,6 +18,7 @@ SamAware enhances the pretalx orga interface with these features:
 - Lightweight task tracking for talk-specific technical requirements:
   - Assign each requirement to a pretalx team and follow its progress
   - Keep related discussion in one place
+  - Export requirements as CSV
 - Speaker Care Messages with internal information on a speaker that will be displayed prominently when accessing them or their talks
 
 ## Installation

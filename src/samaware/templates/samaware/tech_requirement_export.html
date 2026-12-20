@@ -1,0 +1,46 @@
+{% extends "orga/base.html" %}
+
+{% load i18n %}
+{% load static %}
+
+{% block stylesheets %}
+<link rel="stylesheet" href="{% static 'samaware/samaware.css' %}">
+{% endblock stylesheets %}
+
+{% block scripts %}
+<script src="{% static 'samaware/samaware.js' %}" defer="defer"></script>
+{% endblock scripts %}
+
+{% block extra_title %}{% translate 'Export Tech Requirements' %} :: SamAware :: {% endblock extra_title %}
+
+{% block content %}
+
+<h2>{% translate 'Export Tech Requirements' %}</h2>
+
+<div class="alert alert-info" role="definition">{% blocktranslate trimmed %}
+    The download link reflects the filters below and can be copied for repeated exports. "Only my teams"
+    applies to whoever opens the link.
+{% endblocktranslate %}</div>
+
+<noscript>
+    <div class="alert alert-danger" role="alert">
+        {% blocktranslate trimmed %}
+        Filtering requires JavaScript to be enabled.
+        {% endblocktranslate %}
+    </div>
+</noscript>
+
+<div class="submit-group">
+    <form method="GET" class="samaware-list-filter">
+        {{ filter_form.as_div }}
+    </form>
+</div>
+
+{% if download_url %}
+    <a href="{{ download_url }}" class="btn btn-success">
+        <i class="fa fa-download" aria-hidden="true"></i>
+        &nbsp;{% translate 'Download CSV' %}
+    </a>
+{% endif %}
+
+{% endblock content %}

@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django import forms
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_scopes.forms import SafeModelChoiceField, SafeModelMultipleChoiceField
 from pretalx.common.forms.renderers import InlineFormRenderer
@@ -47,15 +50,17 @@ class NoRecordingFilter(UpcomingFilter):
     )
 
 
-class TechRequirementFilter(UpcomingFilter):
+class BaseTechRequirementFilter(UpcomingFilter):
     """
-    Filters for TechRequirementList.
+    Shared filters for the Tech Requirement list and export.
     """
 
-    DEFAULTS = {'only_future': 'on', 'own_teams': 'on'}
+    upcoming_timeframe = timedelta(hours=4)
+    DEFAULTS = {'own_teams': 'on'}
 
     # Marker to tell a first visit (no query string) apart from unchecked options, which send nothing
     filtered = forms.CharField(widget=forms.HiddenInput, initial='1', required=False)
+
     only_future = forms.BooleanField(
         label=_('Only future talks'),
         label_suffix='',
@@ -104,6 +109,59 @@ class TechRequirementFilter(UpcomingFilter):
                 data.setdefault(key, value)
 
         return cls(data, event=event, user=user)
+
+    def filter_queryset(self, queryset):
+        """
+        Applies the cleaned filters to a queryset of Tech Requirements.
+
+        Requires a valid form. Applies no status default, so without a status filter all statuses are kept.
+
+        Args:
+            queryset: Tech Requirements to filter, usually scoped to the Event already.
+
+        Returns:
+            The filtered queryset.
+        """
+
+        filters = self.cleaned_data
+        now = timezone.now()
+
+        if filters.get('upcoming'):
+            queryset = queryset.filter(slot_start__gt=now, slot_start__lt=now + self.upcoming_timeframe)
+        if filters.get('only_future'):
+            queryset = queryset.future()
+
+        if filters.get('team'):
+            queryset = queryset.filter(team=filters['team'])
+        elif filters.get('own_teams'):
+            own_teams = queries.get_requirement_teams(self.event).filter(members=self.user)
+            queryset = queryset.filter(team__in=own_teams)
+
+        if filters.get('room'):
+            queryset = queryset.filter(slot_room_id=filters['room'].pk)
+
+        if filters.get('status'):
+            queryset = queryset.filter(status__in=filters['status'])
+
+        return queryset
+
+
+class TechRequirementFilter(BaseTechRequirementFilter):
+    """
+    Filters for TechRequirementList.
+    """
+
+    DEFAULTS = {**BaseTechRequirementFilter.DEFAULTS, 'only_future': 'on'}
+
+
+class TechRequirementExportFilter(BaseTechRequirementFilter):
+    """
+    Filters for TechRequirementExport.
+    """
+
+    include_sensitive = forms.BooleanField(
+        label=_('Include sensitive Requirements'), label_suffix='', required=False
+    )
 
 
 class InternalNotesForm(forms.ModelForm):

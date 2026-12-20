@@ -91,6 +91,11 @@
         gap: 0.5em 1.5em;
     }
 
+    /* Align multi-line filters (Status) with single-line ones at their first line */
+    & {
+        align-items: baseline;
+    }
+
     select {
         width: auto;
     }

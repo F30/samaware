@@ -64,6 +64,16 @@ urlpatterns = [
         name='tech_requirement_delete',
     ),
     path(
+        'orga/event/<slug:event>/p/samaware/tech-requirements/export/',
+        views.TechRequirementExportPage.as_view(),
+        name='tech_requirement_export',
+    ),
+    path(
+        'orga/event/<slug:event>/p/samaware/tech-requirements/export.csv',
+        views.TechRequirementExport.as_view(),
+        name='tech_requirement_export_csv',
+    ),
+    path(
         'orga/event/<slug:event>/p/samaware/care-messages/',
         views.CareMessageList.as_view(),
         name='care_message_list',

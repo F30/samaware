@@ -23,6 +23,10 @@
             <i class="fa fa-plus" aria-hidden="true"></i>
             &nbsp;{% translate 'Add' %}
         </a>
+        <a href="{% url 'plugins:samaware:tech_requirement_export' event=request.event.slug %}" class="btn btn-success mt-2">
+            <i class="fa fa-download" aria-hidden="true"></i>
+            &nbsp;{% translate 'Export' %}
+        </a>
     </p>
 </h2>
 

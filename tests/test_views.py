@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -772,6 +774,192 @@ class TechRequirementEditTest(TechRequirementsTestMixin, ViewsTestCase):
         response = self.client.post(path, follow=True)
         messages = [str(message) for message in response.context['messages']]
         self.assertTrue(any('This talk starts in less than 24 hours' in message for message in messages))
+
+
+class TechRequirementExportPageTest(TechRequirementsTestMixin, ViewsTestCase):
+    def setUp(self):
+        super().setUp()
+
+        self.path = reverse('plugins:samaware:tech_requirement_export', kwargs={'event': self.event.slug})
+        self.csv_path = reverse(
+            'plugins:samaware:tech_requirement_export_csv', kwargs={'event': self.event.slug}
+        )
+
+    def test_default_page_has_bare_download_link(self):
+        response = self.client.get(self.path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['download_url'], self.csv_path)
+        self.assertContains(response, self.csv_path)
+
+    def test_download_link_preserves_filters(self):
+        query = f'?team={self.stm.pk}&include_sensitive=on'
+
+        response = self.client.get(self.path + query)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['download_url'], self.csv_path + query)
+
+
+class TechRequirementExportTest(TechRequirementsTestMixin, ViewsTestCase):
+    HEADER = [
+        'Talk code',
+        'Talk title',
+        'Start',
+        'Room',
+        'Title',
+        'Team',
+        'Status',
+        'Text',
+        'Updated',
+        'Comments',
+        'Latest comment',
+        'Sensitive',
+        'Author',
+        'URL',
+    ]
+
+    def setUp(self):
+        super().setUp()
+
+        self.path = reverse(
+            'plugins:samaware:tech_requirement_export_csv', kwargs={'event': self.event.slug}
+        )
+
+        with scope(event=self.event):
+            self.submissions = list(Submission.objects.filter(event=self.event).order_by('pk')[:5])
+
+        self.set_slot_start(timezone.now() + timedelta(hours=2), self.submissions[0])
+        self.set_slot_start(timezone.now() - timedelta(hours=2), self.submissions[1])
+        # The fixture schedules every Submission, so remove the WIP slot to leave this one unscheduled
+        with scope(event=self.event):
+            wip_slots = TalkSlot.objects.filter(submission=self.submissions[2])
+            wip_slots.filter(schedule=self.event.wip_schedule).delete()
+
+        self.upcoming_stm = self.add_requirement(
+            submission=self.submissions[0], team=self.stm, title='Upcoming stage management req'
+        )
+        self.past_stm = self.add_requirement(
+            submission=self.submissions[1], team=self.stm, title='Past stage management req'
+        )
+        self.voc_req = self.add_requirement(submission=self.submissions[0], team=self.voc, title='VOC req')
+        # Unscheduled talk, no team and no author
+        self.bare = self.add_requirement(
+            submission=self.submissions[2], team=None, author=None, title='Bare req'
+        )
+        self.wont_do = self.add_requirement(
+            submission=self.submissions[3],
+            team=self.stm,
+            title='Dropped',
+            status=TechRequirement.Status.WONT_DO,
+        )
+        self.sensitive = self.add_requirement(
+            submission=self.submissions[0],
+            team=self.voc,
+            title='Secret',
+            sensitive=True,
+        )
+
+    def get_rows(self, query='', client=None):
+        response = (client or self.client).get(self.path + query)
+        content = response.content.decode('utf-8-sig')
+        rows = list(csv.reader(io.StringIO(content)))
+        return response, rows[1:]
+
+    def row_for(self, rows, title):
+        return next(row for row in rows if row[4] == title)
+
+    def titles(self, rows):
+        return {row[4] for row in rows}
+
+    def test_response_is_csv_attachment(self):
+        response = self.client.get(self.path)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'text/csv; charset=utf-8')
+        self.assertIn('attachment; filename="', response['Content-Disposition'])
+        self.assertIn(f'{self.event.slug}-tech-requirements-', response['Content-Disposition'])
+        self.assertTrue(response['Content-Disposition'].endswith('.csv"'))
+
+    def test_header(self):
+        response = self.client.get(self.path)
+
+        header = next(csv.reader(io.StringIO(response.content.decode('utf-8-sig'))))
+        self.assertEqual(header, self.HEADER)
+
+    def test_defaults_include_past_and_wont_do_but_not_sensitive(self):
+        _response, rows = self.get_rows()
+
+        self.assertEqual(
+            self.titles(rows),
+            {'Upcoming stage management req', 'Past stage management req', 'VOC req', 'Bare req', 'Dropped'},
+        )
+        row = self.row_for(rows, 'Upcoming stage management req')
+        detail_url = reverse(
+            'plugins:samaware:tech_requirement_detail',
+            kwargs={'event': self.event.slug, 'pk': self.upcoming_stm.pk},
+        )
+        self.assertEqual(row[13], f'http://testserver{detail_url}')
+
+    def test_include_sensitive(self):
+        _response, rows = self.get_rows('?include_sensitive=on')
+
+        self.assertIn('Secret', self.titles(rows))
+        self.assertEqual(self.row_for(rows, 'Secret')[11], 'yes')
+        self.assertEqual(self.row_for(rows, 'VOC req')[11], 'no')
+
+    def test_team_filter(self):
+        _response, rows = self.get_rows(f'?team={self.stm.pk}')
+
+        self.assertEqual(
+            self.titles(rows), {'Upcoming stage management req', 'Past stage management req', 'Dropped'}
+        )
+
+    def test_status_filter(self):
+        _response, rows = self.get_rows('?status=wont_do')
+
+        self.assertEqual(self.titles(rows), {'Dropped'})
+        self.assertEqual(rows[0][6], "Won't do")
+
+    def test_own_teams(self):
+        stage_client = Client()
+        stage_client.force_login(User.objects.get(email='stage@example.org'))
+
+        _response, rows = self.get_rows('?own_teams=on', client=stage_client)
+
+        self.assertEqual(
+            self.titles(rows), {'Upcoming stage management req', 'Past stage management req', 'Dropped'}
+        )
+
+    def test_comment_count_and_latest_comment(self):
+        with scope(event=self.event):
+            older = TechRequirementComment.objects.create(
+                requirement=self.upcoming_stm, author=self.admin, text='Older'
+            )
+            newer = TechRequirementComment.objects.create(
+                requirement=self.upcoming_stm, author=self.admin, text='Newer'
+            )
+            # `created` is auto-set, so update it directly to make the order deterministic
+            now = timezone.now()
+            TechRequirementComment.objects.filter(pk=older.pk).update(created=now - timedelta(days=3))
+            TechRequirementComment.objects.filter(pk=newer.pk).update(created=now - timedelta(days=1))
+            newer.refresh_from_db()
+
+        _response, rows = self.get_rows()
+
+        row = self.row_for(rows, 'Upcoming stage management req')
+        self.assertEqual(row[9], '2')
+        self.assertEqual(row[10], timezone.localtime(newer.created).strftime('%Y-%m-%d %H:%M'))
+        self.assertEqual(self.row_for(rows, 'VOC req')[9:11], ['0', ''])
+
+    def test_missing_values_are_empty(self):
+        _response, rows = self.get_rows()
+
+        row = self.row_for(rows, 'Bare req')
+        self.assertEqual(row[2], '')  # Start
+        self.assertEqual(row[3], '')  # Room
+        self.assertEqual(row[5], '')  # Team
+        self.assertEqual(row[12], '')  # Author
 
 
 class CareMessageTest(ViewsTestCase):

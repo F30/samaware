@@ -2,10 +2,11 @@ import datetime
 from functools import cached_property
 
 from csp.decorators import csp_update
+from defusedcsv import csv
 from django.conf import settings
 from django.contrib import messages
-from django.db.models import Q
-from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.db.models import Count, Max, Q
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.defaultfilters import linebreaks_filter
 from django.urls import reverse
@@ -164,7 +165,6 @@ class TechRequirementList(EventPermissionRequired, SingleTableMixin, ListView):
     table_template_name = settings.DJANGO_TABLES2_TEMPLATE
     template_name = 'samaware/tech_requirement_list.html'
     context_object_name = 'requirements'
-    upcoming_timeframe = datetime.timedelta(hours=4)
 
     def get_queryset(self):
         # The title link uses the Requirement's Event; the talk link uses the Submission's Event
@@ -174,28 +174,9 @@ class TechRequirementList(EventPermissionRequired, SingleTableMixin, ListView):
         if not self.filter_form.is_valid():
             return queryset.none()
 
-        filters = self.filter_form.cleaned_data
-        now = timezone.now()
-
-        if filters.get('upcoming'):
-            queryset = queryset.filter(slot_start__gt=now, slot_start__lt=now + self.upcoming_timeframe)
-        if filters.get('only_future'):
-            queryset = queryset.future()
-
-        if filters.get('team'):
-            queryset = queryset.filter(team=filters['team'])
-        elif filters.get('own_teams'):
-            own_teams = queries.get_requirement_teams(self.request.event).filter(members=self.request.user)
-            queryset = queryset.filter(team__in=own_teams)
-
-        if filters.get('room'):
-            queryset = queryset.filter(slot_room_id=filters['room'].pk)
-
-        if filters.get('status'):
-            queryset = queryset.filter(status__in=filters['status'])
-        else:
+        queryset = self.filter_form.filter_queryset(queryset)
+        if not self.filter_form.cleaned_data.get('status'):
             queryset = queryset.exclude(status=models.TechRequirement.Status.WONT_DO)
-
         return queryset
 
     def get_table_kwargs(self):
@@ -478,6 +459,105 @@ class TechRequirementCommentDelete(PermissionRequired, ActionConfirmMixin, Delet
             'plugins:samaware:tech_requirement_detail',
             kwargs={'event': self.request.event.slug, 'pk': self.object.requirement_id},
         )
+
+
+class TechRequirementExportPage(EventPermissionRequired, TemplateView):
+    permission_required = samaware.REQUIRED_PERMISSIONS
+    template_name = 'samaware/tech_requirement_export.html'
+
+    def get_context_data(self, **kwargs):
+        data = super().get_context_data(**kwargs)
+        query = self.request.GET
+        filter_form = forms.TechRequirementExportFilter.from_query(
+            query, self.request.event, self.request.user
+        )
+        data['filter_form'] = filter_form
+
+        if filter_form.is_valid():
+            download_url = reverse(
+                'plugins:samaware:tech_requirement_export_csv',
+                kwargs={'event': self.request.event.slug},
+            )
+            if query:
+                download_url += '?' + query.urlencode()
+            data['download_url'] = download_url
+
+        return data
+
+
+class TechRequirementExport(EventPermissionRequired, View):
+    permission_required = samaware.REQUIRED_PERMISSIONS
+    http_method_names = ['get']
+
+    @staticmethod
+    def _format_csv_datetime(value):
+        if value is None:
+            return ''
+        return timezone.localtime(value).strftime('%Y-%m-%d %H:%M')
+
+    def get(self, request, *_args, **_kwargs):
+        filter_form = forms.TechRequirementExportFilter.from_query(request.GET, request.event, request.user)
+        if not filter_form.is_valid():
+            return HttpResponseBadRequest()
+
+        queryset = models.TechRequirement.with_slots.filter(event=request.event).select_related(
+            'event', 'submission', 'team', 'author'
+        )
+        queryset = filter_form.filter_queryset(queryset)
+        if not filter_form.cleaned_data.get('include_sensitive'):
+            queryset = queryset.exclude(sensitive=True)
+        queryset = queryset.annotate(
+            comment_count=Count('comments'), latest_comment=Max('comments__created')
+        )
+        rooms = {room.pk: str(room) for room in request.event.rooms.all()}
+
+        timestamp = timezone.localtime().strftime('%Y-%m-%d-%H%M')
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = (
+            f'attachment; filename="{request.event.slug}-tech-requirements-{timestamp}.csv"'
+        )
+        # Byte order mark, so spreadsheet applications detect UTF-8
+        response.write('\ufeff')
+
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                _('Talk code'),
+                _('Talk title'),
+                _('Start'),
+                _('Room'),
+                _('Title'),
+                _('Team'),
+                _('Status'),
+                _('Text'),
+                _('Updated'),
+                _('Comments'),
+                _('Latest comment'),
+                _('Sensitive'),
+                _('Author'),
+                _('URL'),
+            ]
+        )
+        for requirement in queryset:
+            writer.writerow(
+                [
+                    requirement.submission.code,
+                    requirement.submission.title,
+                    self._format_csv_datetime(requirement.slot_start),
+                    rooms.get(requirement.slot_room_id, ''),
+                    requirement.title,
+                    requirement.team.name if requirement.team else '',
+                    requirement.get_status_display(),
+                    requirement.text,
+                    self._format_csv_datetime(requirement.updated),
+                    requirement.comment_count,
+                    self._format_csv_datetime(requirement.latest_comment),
+                    _('yes') if requirement.sensitive else _('no'),
+                    requirement.author.get_display_name() if requirement.author else '',
+                    request.build_absolute_uri(requirement.get_absolute_url()),
+                ]
+            )
+        return response
 
 
 class CareMessageList(EventPermissionRequired, SingleTableMixin, ListView):
