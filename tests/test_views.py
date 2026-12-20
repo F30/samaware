@@ -1121,7 +1121,7 @@ class OrgaPageSignalsTest(TechRequirementsTestMixin, ViewsTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.talk_overview_url(submission))
-        self.assertNotContains(response, 'dropdown-content-sw')
+        self.assertNotContains(response, 'samaware-talk-overview-dropdown')
 
     def test_speaker_multiple_talks(self):
         with scope(event=self.event):
@@ -1132,7 +1132,7 @@ class OrgaPageSignalsTest(TechRequirementsTestMixin, ViewsTestCase):
         response = self.client.get(path)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'dropdown-content-sw')
+        self.assertContains(response, 'samaware-talk-overview-dropdown')
         for submission in submissions:
             self.assertContains(response, self.talk_overview_url(submission))
 

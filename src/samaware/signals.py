@@ -1,6 +1,7 @@
 from django.dispatch import receiver
 from django.template.loader import render_to_string
 from django.urls import resolve, reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext as _
 from pretalx.common.signals import EventPluginSignal
 from pretalx.orga.signals import (
@@ -117,8 +118,10 @@ def samaware_above_orga_page(sender, request, **kwargs):  # noqa: ARG001
     # rather than an exception (which would break the whole page, since pretalx does not use send_robust())
     code = url.kwargs['code']
     is_speaker_page = url.url_name == SPEAKER_URL_NAME
-    return _talk_overview_buttons_html(request, code, is_speaker_page) + _care_messages_html(
-        request, code, is_speaker_page
+    return format_html(
+        '{}{}',
+        _talk_overview_buttons_html(request, code, is_speaker_page),
+        _care_messages_html(request, code, is_speaker_page),
     )
 
 
