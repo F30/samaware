@@ -1186,23 +1186,71 @@ class SearchFragmentTest(ViewsTestCase):
         response = self.client.get(self.path)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['slots']), 5)
+        submissions = response.context['submissions']
+        self.assertEqual(len(submissions), 6)
+        self.assertEqual(
+            {submission.code for submission in submissions},
+            {'DKL7LY', 'H7HMGF', 'RZ9R3S', 'JZXYDM', 'M89B9Q', 'CMYQK9'},
+        )
 
     def test_submission_query(self):
         response = self.client.get(self.path + '?query=ReCiPrOcAl')
 
         self.assertEqual(response.status_code, 200)
 
-        self.assertEqual(len(response.context['slots']), 1)
-        self.assertEqual(response.context['slots'][0].submission.code, 'H7HMGF')
+        self.assertEqual(len(response.context['submissions']), 1)
+        self.assertEqual(response.context['submissions'][0].code, 'H7HMGF')
 
     def test_speaker_query(self):
         response = self.client.get(self.path + '?query=richard')
 
         self.assertEqual(response.status_code, 200)
 
-        self.assertEqual(len(response.context['slots']), 1)
-        self.assertEqual(response.context['slots'][0].submission.code, 'M89B9Q')
+        self.assertEqual(len(response.context['submissions']), 1)
+        self.assertEqual(response.context['submissions'][0].code, 'M89B9Q')
+
+    def test_dropped_submission_query(self):
+        response = self.client.get(self.path + '?query=moratorium')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([submission.code for submission in response.context['submissions']], ['CMYQK9'])
+        self.assertEqual(response.context['submissions'][0].wip_slots, [])
+
+    def test_irrelevant_submission(self):
+        response = self.client.get(self.path + '?query=horizontal')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['submissions']), 0)
+
+    def test_multiple_slots(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(id=1, event=self.event)
+            submission.slot_count = 2
+            submission.save()
+
+            slots = list(
+                TalkSlot.objects.filter(
+                    submission=submission, schedule=self.event.wip_schedule
+                ).order_by('pk')
+            )
+            first_slot = slots[0]
+            second_slot = (
+                slots[1]
+                if len(slots) > 1
+                else TalkSlot.objects.create(submission=submission, schedule=self.event.wip_schedule)
+            )
+            second_slot.start = first_slot.start + timedelta(hours=1)
+            second_slot.end = second_slot.start + timedelta(minutes=30)
+            second_slot.room = first_slot.room
+            second_slot.save()
+
+        response = self.client.get(self.path + f'?query={submission.title}')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['submissions']), 1)
+        wip_slots = response.context['submissions'][0].wip_slots
+        self.assertEqual(len(wip_slots), 2)
+        self.assertEqual(wip_slots, sorted(wip_slots, key=lambda slot: slot.start))
 
 
 class InternalNotesFragmentTest(ViewsTestCase):

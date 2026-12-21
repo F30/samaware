@@ -5,7 +5,7 @@ from csp.decorators import csp_update
 from defusedcsv import csv
 from django.conf import settings
 from django.contrib import messages
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Prefetch, Q
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.defaultfilters import linebreaks_filter
@@ -23,6 +23,7 @@ from pretalx.common.views.mixins import (
     EventPermissionRequired,
     PermissionRequired,
 )
+from pretalx.schedule.models import TalkSlot
 from pretalx.submission.models.submission import Submission, SubmissionStates
 
 import samaware
@@ -681,26 +682,35 @@ class SamAwareSettingsView(EventPermissionRequired, FormView):
 
 
 class SearchFragment(EventPermissionRequired, TemplateView):
+    """
+    Searches all relevant Submissions by title and speaker name, showing only their WIP slots.
+    """
+
     permission_required = samaware.REQUIRED_PERMISSIONS
     template_name = 'samaware/fragments/search_result.html'
 
     def get_context_data(self, **kwargs):
         data = super().get_context_data(**kwargs)
 
-        slots = self.request.event.wip_schedule.talks.filter(submission__isnull=False)
-        speakers = queries.get_all_speakers(self.request.event)
-
+        submissions = queries.get_relevant_submissions(self.request.event)
         query = self.request.GET.get('query')
         if query:
-            speakers = speakers.filter(Q(name__icontains=query) | Q(user__name__icontains=query))
-            slots = slots.filter(
-                Q(submission__title__icontains=query) | Q(submission__speakers__in=speakers)
+            submissions = submissions.filter(
+                Q(title__icontains=query)
+                | Q(speakers__name__icontains=query)
+                | Q(speakers__user__name__icontains=query)
             )
 
-        data['slots'] = (
-            slots.order_by('submission__title')
+        wip_slots = (
+            TalkSlot.objects.filter(schedule=self.request.event.wip_schedule, start__isnull=False)
+            .select_related('room')
+            .order_by('start', 'pk')
+        )
+        data['submissions'] = (
+            submissions.order_by('title')
             .distinct()
-            .select_related('submission', 'submission__track', 'submission__event', 'room')
+            .select_related('track', 'event')
+            .prefetch_related('speakers', Prefetch('slots', queryset=wip_slots, to_attr='wip_slots'))
         )
 
         return data
