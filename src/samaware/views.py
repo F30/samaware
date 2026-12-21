@@ -77,7 +77,7 @@ class TalkOverview(PermissionRequired, DetailView):
     context_object_name = 'submission'
 
     def get_queryset(self):
-        return Submission.objects.filter(event=self.request.event).select_related('event', 'track')
+        return queries.get_relevant_submissions(self.request.event).select_related('event', 'track')
 
     def get_context_data(self, **kwargs):
         data = super().get_context_data(**kwargs)
@@ -713,6 +713,9 @@ class InternalNotesFragment(PermissionRequired, UpdateView):
     slug_url_kwarg = 'code'
     form_class = forms.InternalNotesForm
     template_name = 'samaware/fragments/form_or_content.html'
+
+    def get_queryset(self):
+        return queries.get_relevant_submissions(self.request.event)
 
     def get_context_data(self, **kwargs):
         data = super().get_context_data(**kwargs)

@@ -173,10 +173,10 @@ def _care_messages_html(request, code, is_speaker_page):
 
 def _talk_overview_buttons_html(request, code, is_speaker_page):
     """
-    Returns Talk Overview buttons for the matching accepted Submissions, if any.
+    Returns Talk Overview buttons for the matching relevant Submissions, if any.
     """
 
-    talks = queries.get_accepted_submissions(request.event)
+    talks = queries.get_relevant_submissions(request.event)
     if is_speaker_page:
         talks = talks.filter(speakers__code__iexact=code).order_by('title')
     else:

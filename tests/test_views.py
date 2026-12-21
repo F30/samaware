@@ -165,6 +165,29 @@ class TalkOverviewTest(TechRequirementsTestMixin, ViewsTestCase):
         self.assertFalse(response.context['submission_is_confirmed'])
         self.assertContains(response, 'not in state confirmed')
 
+    def test_irrelevant_submission(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(pk=7, event=self.event)
+
+        path = reverse(
+            'plugins:samaware:talk_overview', kwargs={'event': self.event.slug, 'code': submission.code}
+        )
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_irrelevant_submission_with_requirement(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(pk=7, event=self.event)
+        self.add_requirement(submission=submission)
+
+        path = reverse(
+            'plugins:samaware:talk_overview', kwargs={'event': self.event.slug, 'code': submission.code}
+        )
+        response = self.client.get(path)
+
+        self.assertEqual(response.status_code, 200)
+
     def test_tech_requirements_listed(self):
         first = self.add_requirement()
         second = self.add_requirement(
@@ -1203,6 +1226,22 @@ class InternalNotesFragmentTest(ViewsTestCase):
         self.assertContains(response, 'Internal Notes')
         self.assertContains(response, '<form')
 
+    def test_irrelevant_submission(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(pk=7, event=self.event)
+            original_notes = submission.internal_notes
+
+        path = reverse(
+            'plugins:samaware:internal_notes_fragment',
+            kwargs={'event': self.event.slug, 'code': submission.code},
+        )
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.post(path, {'internal_notes': 'Should not be saved'}).status_code, 404)
+
+        with scope(event=self.event):
+            submission.refresh_from_db()
+        self.assertEqual(submission.internal_notes, original_notes)
+
     def test_post(self):
         note = 'Hello from the otter slide'
         response = self.client.post(self.path, {'internal_notes': note})
@@ -1292,10 +1331,21 @@ class OrgaPageSignalsTest(TechRequirementsTestMixin, ViewsTestCase):
         with scope(event=self.event):
             submission = Submission.objects.get(id=7, event=self.event)
 
+        response = self.client.get(self.submission_path(submission))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Show in SamAware')
+        self.assertNotContains(response, 'tech-requirements/new?submission=')
+
+    def test_rejected_submission_with_requirement(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(id=7, event=self.event)
+
         requirement = self.add_requirement(submission=submission, title='Retained requirement')
         response = self.client.get(self.submission_path(submission))
 
-        self.assertNotContains(response, 'Show in SamAware')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Show in SamAware')
         self.assertNotContains(response, 'tech-requirements/new?submission=')
         self.assertContains(response, requirement.title)
 

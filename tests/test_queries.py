@@ -8,11 +8,68 @@ from pretalx.schedule.models import Schedule, TalkSlot
 from pretalx.submission.models import Submission, SubmissionStates
 
 from samaware import queries
+from samaware.models import TechRequirement
 
 from .lib import SamawareTestCase
 
 
 class QueriesTest(SamawareTestCase):
+    def test_relevant_submissions(self):
+        with scope(event=self.event):
+            relevant = set(queries.get_relevant_submissions(self.event).values_list('id', flat=True))
+
+        # Confirmed talks, the canceled talk with visible released slots, but not the rejected one
+        self.assertEqual(relevant, {1, 2, 3, 4, 5, 6})
+
+        with scopes_disabled():
+            rejected = Submission.objects.get(id=7)
+            rejected.pending_state = SubmissionStates.ACCEPTED
+            rejected.save()
+
+        with scope(event=self.event):
+            relevant = set(queries.get_relevant_submissions(self.event).values_list('id', flat=True))
+
+        self.assertIn(7, relevant)
+
+        with scopes_disabled():
+            rejected.pending_state = None
+            rejected.save()
+            TechRequirement.objects.create(
+                event=self.event,
+                submission=rejected,
+                team=self.event.teams.get(name='Stage Management'),
+                title='Couches',
+                status=TechRequirement.Status.WONT_DO,
+            )
+
+        with scope(event=self.event):
+            relevant = set(queries.get_relevant_submissions(self.event).values_list('id', flat=True))
+
+        self.assertIn(7, relevant)
+
+    def test_relevant_submissions_hidden_released_slot(self):
+        with scopes_disabled():
+            TalkSlot.objects.filter(submission_id=6, schedule__version__isnull=False).update(
+                is_visible=False
+            )
+
+        with scope(event=self.event):
+            relevant = set(queries.get_relevant_submissions(self.event).values_list('id', flat=True))
+
+        self.assertNotIn(6, relevant)
+
+    def test_relevant_submissions_dropped_since_release(self):
+        with scopes_disabled():
+            submission = Submission.objects.get(id=1)
+            submission.state = SubmissionStates.WITHDRAWN
+            submission.save()
+            TalkSlot.objects.filter(submission=submission, schedule=self.event.wip_schedule).delete()
+
+        with scope(event=self.event):
+            relevant = set(queries.get_relevant_submissions(self.event).values_list('id', flat=True))
+
+        self.assertIn(1, relevant)
+
     def test_event_teams_with_all_events_and_saved_limits(self):
         with scopes_disabled():
             other_event = Event.objects.get(pk=self.event.pk)

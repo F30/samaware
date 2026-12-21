@@ -5,6 +5,7 @@ from django.utils import timezone
 from django_scopes import scopes_disabled
 from pretalx.event.models import Team
 from pretalx.person.models import SpeakerProfile
+from pretalx.schedule.models import TalkSlot
 from pretalx.submission.models.submission import Submission, SubmissionManager, SubmissionStates
 
 from .models import SamAwareSettings, TechRequirement
@@ -18,6 +19,34 @@ def get_accepted_submissions(event):
 
     return event.submissions.filter(
         Q(state__in=SubmissionStates.accepted_states) | Q(pending_state__in=SubmissionStates.accepted_states)
+    )
+
+
+def get_relevant_submissions(event):
+    """
+    Returns the Submissions that are relevant to SamAware.
+
+    These are Submissions that are:
+
+    - accepted or confirmed (see `get_accepted_submissions()`),
+    - publicly visible in a released Schedule version, or
+    - have at least one Tech Requirement, in any status.
+
+    Talks dropped since the last release are covered by the released Schedule criterion, because pretalx
+    compares the WiP Schedule with the latest released one.
+    """
+
+    released_slots = TalkSlot.objects.filter(
+        schedule__event=event,
+        schedule__version__isnull=False,
+        is_visible=True,
+        room__isnull=False,
+        start__isnull=False,
+    )
+    requirements = TechRequirement.objects.filter(event=event)
+
+    return get_accepted_submissions(event) | event.submissions.filter(
+        Q(pk__in=released_slots.values('submission')) | Q(pk__in=requirements.values('submission'))
     )
 
 
