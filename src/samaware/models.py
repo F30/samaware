@@ -235,7 +235,7 @@ class TechRequirementComment(models.Model):
 
     def can_be_deleted_by(self, user):
         return (self.author_id is not None and self.author_id == user.pk) or user.has_perm(
-            'orga.change_settings', self.requirement.event
+            'event.update_event', self.requirement.event
         )
 
 

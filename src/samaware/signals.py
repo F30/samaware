@@ -87,7 +87,7 @@ def navbar_info(sender, request, **kwargs):  # noqa: ARG001
 
 @receiver(nav_event_settings, dispatch_uid='samaware_nav_settings')
 def navbar_settings(sender, request, **kwargs):  # noqa: ARG001
-    if not request.user.has_perm('orga.change_settings', request.event):
+    if not request.user.has_perm('event.update_event', request.event):
         return []
 
     url = resolve(request.path_info)

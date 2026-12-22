@@ -283,9 +283,7 @@ class TechRequirementDetail(PermissionRequired, DetailView):
             .order_by('start', 'pk')
             .first()
         )
-        data['can_moderate_comments'] = self.request.user.has_perm(
-            'orga.change_settings', self.request.event
-        )
+        data['can_moderate_comments'] = self.request.user.has_perm('event.update_event', self.request.event)
 
         return data
 
@@ -343,7 +341,7 @@ class TechRequirementEdit(PermissionRequired, CreateOrUpdateView):
         data['has_requirement_teams'] = data['form'].fields['team'].queryset.exists()
         if not data['has_requirement_teams']:
             data['can_configure_teams'] = self.request.user.has_perm(
-                'orga.change_settings', self.request.event
+                'event.update_event', self.request.event
             )
         return data
 
@@ -742,7 +740,7 @@ class CareMessageDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
 
 
 class SamAwareSettingsView(EventPermissionRequired, FormView):
-    permission_required = 'orga.change_settings'
+    permission_required = 'event.update_event'
     form_class = forms.SamAwareSettingsForm
     template_name = 'samaware/settings.html'
 
