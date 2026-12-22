@@ -6,7 +6,8 @@ from unittest.mock import patch
 from django.test import Client, modify_settings
 from django.urls import reverse
 from django.utils import timezone
-from django_scopes import scope
+from django_scopes import scope, scopes_disabled
+from pretalx.common.models.log import ActivityLog
 from pretalx.person.models import SpeakerProfile
 from pretalx.person.models.user import User
 from pretalx.schedule.models import TalkSlot
@@ -128,7 +129,8 @@ class TalkOverviewTest(TechRequirementsTestMixin, ViewsTestCase):
         self.assertContains(response, 'Mark as arrived')
 
         arrived_url = reverse(
-            'orga:speakers.arrived', kwargs={'event': self.submission.event.slug, 'code': self.speaker.code}
+            'plugins:samaware:speaker_toggle_arrived',
+            kwargs={'event': self.submission.event.slug, 'code': self.speaker.code},
         )
         self.assertContains(response, f'<form action="{arrived_url}"')
 
@@ -218,6 +220,41 @@ class TalkOverviewTest(TechRequirementsTestMixin, ViewsTestCase):
 
         create_url = reverse('plugins:samaware:tech_requirement_create', kwargs={'event': self.event.slug})
         self.assertContains(response, f'{create_url}?submission={self.submission.code}')
+
+
+class SpeakerToggleArrivedTest(ViewsTestCase):
+    def setUp(self):
+        super().setUp()
+        with scope(event=self.event):
+            self.speaker = self.event.submissions.get(pk=1).speakers.first()
+        self.path = reverse(
+            'plugins:samaware:speaker_toggle_arrived',
+            kwargs={'event': self.event.slug, 'code': self.speaker.code.lower()},
+        )
+
+    def test_toggle_and_log(self):
+        for arrived, action in ((True, 'pretalx.speaker.arrived'), (False, 'pretalx.speaker.unarrived')):
+            self.assertEqual(self.client.post(self.path).status_code, 204)
+            with scope(event=self.event):
+                self.speaker.refresh_from_db()
+                self.assertEqual(self.speaker.has_arrived, arrived)
+            with scopes_disabled():
+                log = ActivityLog.objects.get(action_type=action, object_id=self.speaker.user_id)
+                self.assertEqual(log.content_object, self.speaker.user)
+                self.assertEqual(log.person, self.admin)
+                self.assertEqual(log.data, {'event': self.event.slug})
+
+    def test_irrelevant_and_unknown_speaker(self):
+        with scope(event=self.event):
+            speaker = self.event.submissions.get(pk=7).speakers.first()
+        for code in (speaker.code, 'UNKNOWN'):
+            path = reverse(
+                'plugins:samaware:speaker_toggle_arrived', kwargs={'event': self.event.slug, 'code': code}
+            )
+            self.assertEqual(self.client.post(path).status_code, 404)
+        with scope(event=self.event):
+            speaker.refresh_from_db()
+            self.assertFalse(speaker.has_arrived)
 
 
 class MissingSpeakersListTest(ViewsTestCase):
@@ -443,7 +480,6 @@ class TechRequirementDetailTest(TechRequirementsTestMixin, ViewsTestCase):
 
         self.stm_user = User.objects.get(email='stage@example.org')
         self.voc_user = User.objects.get(email='voc@example.org')
-        self.speaker_user = User.objects.get(email='simmonsalan@example.org')
 
     def add_comment(self, requirement, author=None, text='A comment.'):
         with scope(event=self.event):
@@ -1229,9 +1265,9 @@ class SearchFragmentTest(ViewsTestCase):
             submission.save()
 
             slots = list(
-                TalkSlot.objects.filter(
-                    submission=submission, schedule=self.event.wip_schedule
-                ).order_by('pk')
+                TalkSlot.objects.filter(submission=submission, schedule=self.event.wip_schedule).order_by(
+                    'pk'
+                )
             )
             first_slot = slots[0]
             second_slot = (
@@ -1315,23 +1351,28 @@ class SettingsTest(ViewsTestCase):
         response = self.client.get(self.path)
 
         self.assertEqual(response.status_code, 200)
-        names = list(
-            response.context['form'].fields['requirement_teams'].queryset.values_list('name', flat=True)
-        )
-        self.assertEqual(names, ['Stage Management', 'VOC'])
+        fields = response.context['form'].fields
+        self.assertEqual(list(fields), ['access_teams', 'requirement_teams'])
+        for field in fields.values():
+            names = list(field.queryset.values_list('name', flat=True))
+            self.assertEqual(names, ["Speakers' Desk", 'Stage Management', 'VOC'])
 
     def test_save_selection(self):
         with scope(event=self.event):
             stm = self.event.teams.get(name='Stage Management')
             voc = self.event.teams.get(name='VOC')
 
-        response = self.client.post(self.path, {'requirement_teams': [voc.pk]}, follow=True)
+        response = self.client.post(
+            self.path, {'access_teams': [stm.pk], 'requirement_teams': [voc.pk]}, follow=True
+        )
 
         self.assertEqual(response.status_code, 200)
 
         with scope(event=self.event):
             selected = list(self.event.samaware_settings.requirement_teams.all())
+            access = list(self.event.samaware_settings.access_teams.all())
 
+        self.assertEqual(access, [stm])
         self.assertEqual(selected, [voc])
         self.assertNotIn(stm, selected)
 

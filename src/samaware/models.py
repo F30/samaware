@@ -18,11 +18,12 @@ from pretalx.submission.models import Submission
 class SamAwareSettings(models.Model):
     """
     Per-event settings for SamAware.
-    Currently only holds the pretalx Teams that can get Tech Requirements.
+    Selects pretalx Teams with access and Teams that can be assigned Tech Requirements.
     """
 
     event = models.OneToOneField(Event, related_name='samaware_settings', on_delete=models.CASCADE)
-    # `related_name='+'` disables the reverse accessor, which isn't needed on Team
+    # `related_name='+'` disables the reverse accessors, which aren't needed on Team
+    access_teams = models.ManyToManyField(Team, blank=True, related_name='+')
     requirement_teams = models.ManyToManyField(Team, blank=True, related_name='+')
 
     objects = ScopedManager(event='event')

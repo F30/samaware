@@ -1,20 +1,25 @@
 {% extends "orga/base.html" %}
 
 {% load i18n %}
+{% load rules %}
 
 {% block extra_title %}{% translate 'Speaker Care Message' %} :: SamAware :: {% endblock extra_title %}
 
 {% block content %}
 
+{% has_perm "person.orga_list_speakerprofile" request.user speaker_profile as can_view_speaker %}
+
 <h2 class="d-flex align-items-center">
     {% if object %}
     <span>{% translate 'Speaker Care Message regarding' %} {{ object.speaker.get_display_name }}</span>
+    {% if can_view_speaker %}
     <p class="ml-auto">
         <a href="{{ speaker_profile.orga_urls.base }}" class="btn btn-outline-info mt-2">
             <i class="fa fa-address-card" aria-hidden="true"></i>
             &nbsp;{% translate 'Show Speaker' %}
         </a>
     </p>
+    {% endif %}
     {% else %}
     <span>{% translate 'New Speaker Care Message' %}</span>
     {% endif %}

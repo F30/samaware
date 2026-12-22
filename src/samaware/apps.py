@@ -17,4 +17,4 @@ class PluginApp(AppConfig):
         category = 'FEATURE'
 
     def ready(self):
-        from . import signals  # noqa: F401, PLC0415
+        from . import permissions, signals  # noqa: F401, PLC0415

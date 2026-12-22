@@ -61,6 +61,15 @@ def get_event_teams(event):
     return Team.objects.filter(pk__in=event.teams.values('pk')).order_by('name')
 
 
+def get_access_teams(event):
+    """
+    Returns the Teams selected for access to SamAware that apply to the Event, ordered by name.
+    """
+
+    selected = SamAwareSettings.for_event(event).access_teams.all()
+    return get_event_teams(event).filter(pk__in=selected.values('pk'))
+
+
 def get_requirement_teams(event):
     """
     Returns the pretalx Teams selected for Tech Requirements in the Event's SamAware settings, restricted to

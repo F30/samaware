@@ -4,6 +4,7 @@
 {% load html_signal %}
 {% load i18n %}
 {% load rich_text %}
+{% load rules %}
 {% load static %}
 {% load samaware_extras %}
 
@@ -19,6 +20,10 @@
 
 {% block content %}
 
+{% has_perm "submission.orga_list_submission" request.user submission as can_view_submission %}
+{% has_perm "person.orga_list_speakerprofile" request.user submission as can_view_speakers %}
+{% has_perm "schedule.release_schedule" request.user request.event as can_release_schedule %}
+
 <h2 class="d-flex align-items-center">
     <span>{{ quotation_open }}{{ submission.title }}{{ quotation_close }}</span>
     <p class="ml-auto">
@@ -26,10 +31,12 @@
             <i class="fa fa-calendar-o" aria-hidden="true"></i>
             &nbsp;{% translate 'Show in Public Schedule' %}
         </a>
+        {% if can_view_submission %}
         <a href="{{ submission.orga_urls.base }}" class="btn btn-info mt-2">
             <i class="fa fa-sticky-note" aria-hidden="true"></i>
             &nbsp;{% translate 'Edit Session' %}
         </a>
+        {% endif %}
     </p>
 </h2>
 
@@ -66,9 +73,11 @@
 {% if submission_unreleased_changes %}
 <div class="alert alert-warning" role="alert">
     {% url 'orga:schedule.release' event=submission.event.slug as schedule_release_url %}
-    <span>{% blocktranslate trimmed %}
+    <span>{% if can_release_schedule %}{% blocktranslate trimmed %}
     There are <a href="{{ schedule_release_url }}"><strong>unreleased schedule changes</strong></a> for this talk.
-    {% endblocktranslate %}</span>
+    {% endblocktranslate %}{% else %}{% blocktranslate trimmed %}
+    There are <strong>unreleased schedule changes</strong> for this talk.
+    {% endblocktranslate %}{% endif %}</span>
 </div>
 {% endif %}
 
@@ -177,10 +186,12 @@
                             <i class="fa fa-caret-down" title="{% translate 'Open dropdown' %}"></i>
                         </summary>
                         <div class="dropdown-content dropdown-front dropdown-content-sw">
+                            {% if can_view_speakers %}
                             <a href="{{ speaker.orga_urls.base }}" class="dropdown-item" role="menuitem">
                                 <i class="fa fa-address-card" aria-hidden="true"></i>
                                 {% translate 'Edit Speaker' %}
                             </a>
+                            {% endif %}
                             <a href="{% url 'plugins:samaware:care_message_create' submission.event.slug %}?speaker={{ speaker.code }}" class="dropdown-item" role="menuitem">
                                 <i class="fa fa-plus" aria-hidden="true"></i>
                                 {% translate 'Add Speaker Care Message' %}
@@ -193,7 +204,7 @@
                 <a href="mailto:{{ speaker.user.email }}">{{ speaker.user.email }}</a>
 
                 <h3>{% translate 'Attendance' %}</h3>
-                <form action="{% url 'orga:speakers.arrived' event=submission.event.slug code=speaker.code %}" method="POST" class="samaware-arrived-form">
+                <form action="{% url 'plugins:samaware:speaker_toggle_arrived' event=submission.event.slug code=speaker.code %}" method="POST" class="samaware-arrived-form">
                     {% csrf_token %}
                     {% if speaker.has_arrived %}
                     <button type="submit" class="samaware-btn btn btn-sm btn-info d-none">{% translate 'Mark as arrived' %}</button>

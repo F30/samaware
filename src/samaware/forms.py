@@ -234,16 +234,30 @@ class CareMessageForm(forms.ModelForm):
 class SamAwareSettingsForm(forms.ModelForm):
     class Meta:
         model = SamAwareSettings
-        fields = ['requirement_teams']
+        fields = ['access_teams', 'requirement_teams']
         field_classes = {
+            'access_teams': SafeModelMultipleChoiceField,
             'requirement_teams': SafeModelMultipleChoiceField,
         }
-        widgets = {'requirement_teams': forms.CheckboxSelectMultiple}
-        labels = {'requirement_teams': _('Teams that can be assigned to Tech Requirements')}
+        widgets = {
+            'access_teams': forms.CheckboxSelectMultiple,
+            'requirement_teams': forms.CheckboxSelectMultiple,
+        }
+        labels = {
+            'access_teams': _('Teams with access to SamAware'),
+            'requirement_teams': _('Teams that can be assigned to Tech Requirements'),
+        }
+        help_texts = {
+            'access_teams': _(
+                'Members do not need any other permission for SamAware, but pretalx itself requires at '
+                'least one permission per team.'
+            ),
+        }
 
     def __init__(self, *args, **kwargs):
         event = kwargs.pop('event')
         self.instance = SamAwareSettings.for_event(event)
         super().__init__(*args, **kwargs, instance=self.instance)
         teams = queries.get_event_teams(event)
-        self.fields['requirement_teams'].queryset = teams.select_related('organiser')
+        for field in ('access_teams', 'requirement_teams'):
+            self.fields[field].queryset = teams.select_related('organiser')

@@ -5,6 +5,7 @@ from csp.decorators import csp_update
 from defusedcsv import csv
 from django.conf import settings
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Count, Max, Prefetch, Q
 from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
@@ -23,12 +24,12 @@ from pretalx.common.views.mixins import (
     EventPermissionRequired,
     PermissionRequired,
 )
+from pretalx.person.models import SpeakerProfile
 from pretalx.schedule.models import TalkSlot
 from pretalx.submission.models.submission import Submission, SubmissionStates
 
-import samaware
-
 from . import forms, models, queries, tables
+from .permissions import ACCESS_PERMISSION
 
 
 # htmx requires 'unsafe-eval' for its "delay" Modifier
@@ -37,7 +38,7 @@ from . import forms, models, queries, tables
 # Given that this is only 'unsafe-eval' (*not* 'unsafe-inline'), I can live with it for now
 @method_decorator(csp_update({'script-src': ["'unsafe-eval'"]}), name='dispatch')
 class Dashboard(EventPermissionRequired, TemplateView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     template_name = 'samaware/dashboard.html'
     timeframe = datetime.timedelta(hours=4)
 
@@ -71,7 +72,7 @@ class Dashboard(EventPermissionRequired, TemplateView):
 
 
 class TalkOverview(PermissionRequired, DetailView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     slug_field = 'code'
     slug_url_kwarg = 'code'
     template_name = 'samaware/talk_overview.html'
@@ -103,8 +104,40 @@ class TalkOverview(PermissionRequired, DetailView):
         return data
 
 
+class SpeakerToggleArrived(PermissionRequired, View):
+    """
+    Toggle a Speaker's arrival status for a relevant Submission.
+
+    pretalx's endpoint requires permissions that SamAware-only users may not have and restricts arrival
+    marking to a time window, so SamAware provides its own endpoint.
+    """
+
+    permission_required = ACCESS_PERMISSION
+    http_method_names = ['post']
+
+    def get_object(self):
+        speakers = SpeakerProfile.objects.filter(
+            event=self.request.event, submissions__in=queries.get_relevant_submissions(self.request.event)
+        ).select_related('event')
+        return get_object_or_404(speakers.distinct(), code__iexact=self.kwargs['code'])
+
+    def get_permission_object(self):
+        return self.object
+
+    @transaction.atomic
+    def post(self, request, *_args, **_kwargs):
+        speaker = SpeakerProfile.objects.select_for_update().get(pk=self.object.pk)
+        speaker.has_arrived = not speaker.has_arrived
+        speaker.save(update_fields=['has_arrived'])
+
+        action = 'pretalx.speaker.arrived' if speaker.has_arrived else 'pretalx.speaker.unarrived'
+        speaker.user.log_action(action, data={'event': request.event.slug}, person=request.user, orga=True)
+
+        return HttpResponse(status=204)
+
+
 class MissingSpeakersList(EventPermissionRequired, SingleTableMixin, ListView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     table_class = tables.MissingSpeakersTable
     table_pagination = False
     table_template_name = settings.DJANGO_TABLES2_TEMPLATE
@@ -129,7 +162,7 @@ class MissingSpeakersList(EventPermissionRequired, SingleTableMixin, ListView):
 
 
 class NoRecordingList(EventPermissionRequired, SingleTableMixin, ListView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     table_class = tables.NoRecordingTable
     table_pagination = False
     table_template_name = settings.DJANGO_TABLES2_TEMPLATE
@@ -160,7 +193,7 @@ class NoRecordingList(EventPermissionRequired, SingleTableMixin, ListView):
 
 
 class TechRequirementList(EventPermissionRequired, SingleTableMixin, ListView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     table_class = tables.TechRequirementTable
     table_pagination = False
     table_template_name = settings.DJANGO_TABLES2_TEMPLATE
@@ -194,7 +227,7 @@ class TechRequirementList(EventPermissionRequired, SingleTableMixin, ListView):
 
 
 class TechRequirementDetail(PermissionRequired, DetailView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     model = models.TechRequirement
     template_name = 'samaware/tech_requirement_detail.html'
     context_object_name = 'requirement'
@@ -226,7 +259,7 @@ class TechRequirementDetail(PermissionRequired, DetailView):
 
 
 class TechRequirementEdit(PermissionRequired, CreateOrUpdateView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     model = models.TechRequirement
     form_class = forms.TechRequirementForm
     template_name = 'samaware/tech_requirement_edit.html'
@@ -327,7 +360,7 @@ class TechRequirementEdit(PermissionRequired, CreateOrUpdateView):
 
 
 class TechRequirementDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     model = models.TechRequirement
 
     def get_queryset(self):
@@ -365,7 +398,7 @@ class TechRequirementDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
 
 
 class TechRequirementStatusChange(PermissionRequired, View):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     http_method_names = ['post']
 
     def get_object(self):
@@ -396,7 +429,7 @@ class TechRequirementStatusChange(PermissionRequired, View):
 
 
 class TechRequirementCommentCreate(PermissionRequired, View):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     http_method_names = ['post']
 
     def get_object(self):
@@ -429,7 +462,7 @@ class TechRequirementCommentCreate(PermissionRequired, View):
 
 
 class TechRequirementCommentDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     model = models.TechRequirementComment
 
     def get_queryset(self):
@@ -463,7 +496,7 @@ class TechRequirementCommentDelete(PermissionRequired, ActionConfirmMixin, Delet
 
 
 class TechRequirementExportPage(EventPermissionRequired, TemplateView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     template_name = 'samaware/tech_requirement_export.html'
 
     def get_context_data(self, **kwargs):
@@ -487,7 +520,7 @@ class TechRequirementExportPage(EventPermissionRequired, TemplateView):
 
 
 class TechRequirementExport(EventPermissionRequired, View):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     http_method_names = ['get']
 
     @staticmethod
@@ -562,7 +595,7 @@ class TechRequirementExport(EventPermissionRequired, View):
 
 
 class CareMessageList(EventPermissionRequired, SingleTableMixin, ListView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     table_class = tables.CareMessageTable
     table_pagination = False
     table_template_name = settings.DJANGO_TABLES2_TEMPLATE
@@ -590,7 +623,7 @@ class CareMessageList(EventPermissionRequired, SingleTableMixin, ListView):
 
 
 class CareMessageEdit(PermissionRequired, CreateOrUpdateView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     model = models.SpeakerCareMessage
     form_class = forms.CareMessageForm
     template_name = 'samaware/care_message_edit.html'
@@ -644,7 +677,7 @@ class CareMessageEdit(PermissionRequired, CreateOrUpdateView):
 
 
 class CareMessageDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     model = models.SpeakerCareMessage
 
     def get_permission_object(self):
@@ -686,7 +719,7 @@ class SearchFragment(EventPermissionRequired, TemplateView):
     Searches all relevant Submissions by title and speaker name, showing only their WIP slots.
     """
 
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     template_name = 'samaware/fragments/search_result.html'
 
     def get_context_data(self, **kwargs):
@@ -717,7 +750,7 @@ class SearchFragment(EventPermissionRequired, TemplateView):
 
 
 class InternalNotesFragment(PermissionRequired, UpdateView):
-    permission_required = samaware.REQUIRED_PERMISSIONS
+    permission_required = ACCESS_PERMISSION
     model = Submission
     slug_field = 'code'
     slug_url_kwarg = 'code'

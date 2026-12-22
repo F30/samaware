@@ -1,6 +1,7 @@
 {% extends "orga/base.html" %}
 
 {% load i18n %}
+{% load rules %}
 {% load static %}
 {% load samaware_extras %}
 
@@ -15,6 +16,8 @@
 {% block content %}
 
 <h2>SamAware {% translate 'Dashboard' %}</h2>
+
+{% has_perm "schedule.release_schedule" request.user request.event as can_release_schedule %}
 
 <article class="dashboard-list">
     <h3 class="sr-only">{% translate 'Status Overview' %}</h3>
@@ -36,12 +39,20 @@
         </a>
     </div>
     <div class="dashboard-block-wrapper">
+        {% if can_release_schedule %}
         <a href="{% url 'orga:schedule.release' event=request.event.slug %}" class="dashboard-block dashboard-block-{{ unreleased_changes.count | count_class }}">
+        {% else %}
+        <div class="dashboard-block dashboard-block-{{ unreleased_changes.count | count_class }}">
+        {% endif %}
             <h1>{{ unreleased_changes.count }}</h1>
             <div class="dashboard-description">
                 {% translate 'unreleased schedule changes' %}
             </div>
+        {% if can_release_schedule %}
         </a>
+        {% else %}
+        </div>
+        {% endif %}
     </div>
     <div class="dashboard-block-wrapper">
         <a href="{% url 'plugins:samaware:care_message_list' event=request.event.slug %}" class="dashboard-block">

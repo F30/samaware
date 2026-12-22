@@ -82,7 +82,26 @@ class QueriesTest(SamawareTestCase):
 
             teams = list(queries.get_event_teams(self.event))
 
-        self.assertEqual([team.name for team in teams], ['Stage Management', 'VOC'])
+        self.assertEqual([team.name for team in teams], ["Speakers' Desk", 'Stage Management', 'VOC'])
+
+    def test_access_teams(self):
+        with scopes_disabled():
+            other_event = Event.objects.get(pk=self.event.pk)
+            other_event.pk = None
+            other_event.slug = 'samawarecon-2'
+            other_event.save()
+
+            sd = self.event.teams.get(name="Speakers' Desk")
+            voc = self.event.teams.get(name='VOC')
+            settings = self.event.samaware_settings
+            settings.access_teams.set([sd, voc])
+            voc.all_events = False
+            voc.save()
+            voc.limit_events.set([other_event])
+
+            self.assertEqual(list(queries.get_access_teams(self.event)), [sd])
+            settings.access_teams.clear()
+            self.assertFalse(queries.get_access_teams(self.event).exists())
 
     def test_all_speakers(self):
         with scope(event=self.event):

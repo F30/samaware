@@ -14,6 +14,11 @@ urlpatterns = [
         name='talk_overview',
     ),
     path(
+        'orga/event/<slug:event>/p/samaware/speakers/<code>/toggle-arrived',
+        views.SpeakerToggleArrived.as_view(),
+        name='speaker_toggle_arrived',
+    ),
+    path(
         'orga/event/<slug:event>/p/samaware/missing-speakers/',
         views.MissingSpeakersList.as_view(),
         name='missing_speakers',

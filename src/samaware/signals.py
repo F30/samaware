@@ -11,9 +11,8 @@ from pretalx.orga.signals import (
     nav_event_settings,
 )
 
-import samaware
-
 from . import queries
+from .permissions import ACCESS_PERMISSION
 
 speaker_html = EventPluginSignal()
 submission_html = EventPluginSignal()
@@ -32,7 +31,7 @@ SUBMISSION_URL_NAMES = (
 @receiver(nav_event, dispatch_uid='samaware_nav')
 def navbar_info(sender, request, **kwargs):  # noqa: ARG001
 
-    if not request.user.has_perm(samaware.REQUIRED_PERMISSIONS, request.event):
+    if not request.user.has_perm(ACCESS_PERMISSION, request.event):
         return []
 
     url = resolve(request.path_info)
@@ -111,7 +110,7 @@ def samaware_above_orga_page(sender, request, **kwargs):  # noqa: ARG001
     if not url or url.namespace != 'orga' or url.url_name not in (SPEAKER_URL_NAME, *SUBMISSION_URL_NAMES):
         return ''
 
-    if not request.user.has_perm(samaware.REQUIRED_PERMISSIONS, request.event):
+    if not request.user.has_perm(ACCESS_PERMISSION, request.event):
         return ''
 
     # Filter by the URL's code instead of loading the object first, so an unknown code yields no results
@@ -131,7 +130,7 @@ def samaware_below_orga_page(sender, request, **kwargs):  # noqa: ARG001
     if not url or url.namespace != 'orga' or url.url_name != 'submissions.content.view':
         return ''
 
-    if not request.user.has_perm(samaware.REQUIRED_PERMISSIONS, request.event):
+    if not request.user.has_perm(ACCESS_PERMISSION, request.event):
         return ''
 
     submission_code = url.kwargs['code']

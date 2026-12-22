@@ -36,7 +36,16 @@ Afterward, restart pretalx.
 
 SamAware should now appear in the pretalx orga interface of your Event under "Settings" / "Plugins" / "Features".
 You can enable it there for each Event.
-Before creating or editing Tech Requirements, select at least one eligible team under "Settings" / "SamAware" for the Event.
+You can grant Teams access under "Settings" / "SamAware" for the Event.
+Before creating or editing Tech Requirements, select at least one eligible team there.
+
+## Permissions
+Users with "Can work with and change proposals" have full access to SamAware.
+Further Teams can be granted access under "Settings" / "SamAware".
+pretalx itself requires each Team to have at least one permission; the least intrusive options are:
+
+- **Can create events:** Members have no access to existing Events or their data, but can create new Events.
+- **Is a reviewer:** Members cannot create anything, but can see proposals and, depending on the active review phase, may review or accept/reject them.
 
 ## Development
 ### Dev Environment Setup

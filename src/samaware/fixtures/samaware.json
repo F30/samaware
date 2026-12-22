@@ -422,13 +422,11 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "organiser": 2,
-    "name": "Stage Management",
+    "name": "Speakers' Desk",
     "all_events": true,
+    "can_change_event_settings": true,
     "can_change_submissions": true,
-    "members": [
-      9,
-      10
-    ]
+    "members": []
   }
 },
 {
@@ -438,13 +436,13 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "organiser": 2,
-    "name": "VOC",
+    "name": "Stage Management",
     "all_events": true,
-    "can_change_submissions": true,
+    "can_create_events": true,
     "members": [
+      9,
       10
-    ],
-    "can_change_event_settings": true
+    ]
   }
 },
 {
@@ -454,9 +452,24 @@
     "created": "2024-11-29T20:00:00.000Z",
     "updated": "2024-11-29T20:00:00.000Z",
     "organiser": 2,
+    "name": "VOC",
+    "all_events": true,
+    "can_change_submissions": true,
+    "members": [
+      10
+    ]
+  }
+},
+{
+  "model": "event.team",
+  "pk": 4,
+  "fields": {
+    "created": "2024-11-29T20:00:00.000Z",
+    "updated": "2024-11-29T20:00:00.000Z",
+    "organiser": 2,
     "name": "Heralds",
     "all_events": false,
-    "can_change_submissions": true,
+    "can_create_events": true,
     "members": []
   }
 },
@@ -1127,9 +1140,13 @@
   "pk": 1,
   "fields": {
     "event": 1,
+    "access_teams": [
+      2,
+      4
+    ],
     "requirement_teams": [
-      1,
-      2
+      2,
+      3
     ]
   }
 }
