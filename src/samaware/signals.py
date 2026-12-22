@@ -12,7 +12,11 @@ from pretalx.orga.signals import (
 )
 
 from . import queries
-from .permissions import ACCESS_PERMISSION
+from .permissions import (
+    ACCESS_PERMISSION,
+    SENSITIVE_REQUIREMENT_PERMISSION,
+    filter_visible_tech_requirements,
+)
 
 speaker_html = EventPluginSignal()
 submission_html = EventPluginSignal()
@@ -137,6 +141,7 @@ def samaware_below_orga_page(sender, request, **kwargs):  # noqa: ARG001
     requirements = request.event.tech_requirements.filter(
         submission__code__iexact=submission_code
     ).select_related('team')
+    requirements = filter_visible_tech_requirements(requirements, request.event, request.user)
     can_add_requirement = (
         queries.get_accepted_submissions(request.event).filter(code__iexact=submission_code).exists()
     )
@@ -175,7 +180,10 @@ def _talk_overview_buttons_html(request, code, is_speaker_page):
     Returns Talk Overview buttons for the matching relevant Submissions, if any.
     """
 
-    talks = queries.get_relevant_submissions(request.event)
+    talks = queries.get_relevant_submissions(
+        request.event,
+        include_sensitive=request.user.has_perm(SENSITIVE_REQUIREMENT_PERMISSION, request.event),
+    )
     if is_speaker_page:
         talks = talks.filter(speakers__code__iexact=code).order_by('title')
     else:

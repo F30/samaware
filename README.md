@@ -40,12 +40,14 @@ You can grant Teams access under "Settings" / "SamAware" for the Event.
 Before creating or editing Tech Requirements, select at least one eligible team there.
 
 ## Permissions
-Users with "Can work with and change proposals" have full access to SamAware.
+Users with "Can work with and change proposals" have full access to SamAware, including sensitive Tech Requirements.
 Further Teams can be granted access under "Settings" / "SamAware".
 pretalx itself requires each Team to have at least one permission; the least intrusive options are:
 
 - **Can create events:** Members have no access to existing Events or their data, but can create new Events.
 - **Is a reviewer:** Members cannot create anything, but can see proposals and, depending on the active review phase, may review or accept/reject them.
+
+Access to sensitive Tech Requirements is restricted to users with "Can work with and change proposals" and members of Teams selected in "Teams with access to sensitive Tech Requirements" under "Settings" / "SamAware" (which must also be selected for general SamAware access).
 
 ## Development
 ### Dev Environment Setup

@@ -22,7 +22,7 @@ def get_accepted_submissions(event):
     )
 
 
-def get_relevant_submissions(event):
+def get_relevant_submissions(event, include_sensitive=False):
     """
     Returns the Submissions that are relevant to SamAware.
 
@@ -30,7 +30,7 @@ def get_relevant_submissions(event):
 
     - accepted or confirmed (see `get_accepted_submissions()`),
     - publicly visible in a released Schedule version, or
-    - have at least one Tech Requirement, in any status.
+    - have at least one Tech Requirement, in any status (excluding sensitive ones unless requested).
 
     Talks dropped since the last release are covered by the released Schedule criterion, because pretalx
     compares the WiP Schedule with the latest released one.
@@ -44,6 +44,8 @@ def get_relevant_submissions(event):
         start__isnull=False,
     )
     requirements = TechRequirement.objects.filter(event=event)
+    if not include_sensitive:
+        requirements = requirements.exclude(sensitive=True)
 
     return get_accepted_submissions(event) | event.submissions.filter(
         Q(pk__in=released_slots.values('submission')) | Q(pk__in=requirements.values('submission'))
@@ -70,6 +72,18 @@ def get_access_teams(event):
     return get_event_teams(event).filter(pk__in=selected.values('pk'))
 
 
+def get_sensitive_requirement_teams(event):
+    """
+    Returns the Teams selected for access to sensitive Tech Requirements that apply to the Event and are also
+    selected for access to SamAware, ordered by name.
+    """
+
+    settings = SamAwareSettings.for_event(event)
+    selected = settings.sensitive_requirement_teams.all()
+    access = settings.access_teams.all()
+    return get_event_teams(event).filter(pk__in=access.values('pk')).filter(pk__in=selected.values('pk'))
+
+
 def get_requirement_teams(event):
     """
     Returns the pretalx Teams selected for Tech Requirements in the Event's SamAware settings, restricted to
@@ -80,12 +94,15 @@ def get_requirement_teams(event):
     return get_event_teams(event).filter(pk__in=selected.values('pk'))
 
 
-def get_submissions_with_tech_requirements(event):
+def get_submissions_with_tech_requirements(event, include_sensitive=False):
     """
-    Returns the Submissions of the Event that have at least one Tech Requirement which isn't "Won't do".
+    Returns the Submissions of the Event that have at least one Tech Requirement which isn't "Won't do",
+    excluding sensitive ones unless requested.
     """
 
     requirements = TechRequirement.objects.filter(event=event).exclude(status=TechRequirement.Status.WONT_DO)
+    if not include_sensitive:
+        requirements = requirements.exclude(sensitive=True)
     return event.submissions.filter(pk__in=requirements.values('submission'))
 
 

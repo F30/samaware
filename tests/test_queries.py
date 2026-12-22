@@ -34,18 +34,34 @@ class QueriesTest(SamawareTestCase):
         with scopes_disabled():
             rejected.pending_state = None
             rejected.save()
-            TechRequirement.objects.create(
+            requirement = TechRequirement.objects.create(
                 event=self.event,
                 submission=rejected,
                 team=self.event.teams.get(name='Stage Management'),
                 title='Couches',
                 status=TechRequirement.Status.WONT_DO,
+                sensitive=True,
             )
 
         with scope(event=self.event):
-            relevant = set(queries.get_relevant_submissions(self.event).values_list('id', flat=True))
+            non_sensitive = set(queries.get_relevant_submissions(self.event).values_list('id', flat=True))
+            with_sensitive = set(
+                queries.get_relevant_submissions(self.event, include_sensitive=True).values_list(
+                    'id', flat=True
+                )
+            )
 
-        self.assertIn(7, relevant)
+        self.assertNotIn(7, non_sensitive)
+        self.assertIn(7, with_sensitive)
+
+        with scopes_disabled():
+            requirement.sensitive = False
+            requirement.save()
+
+        with scope(event=self.event):
+            non_sensitive = set(queries.get_relevant_submissions(self.event).values_list('id', flat=True))
+
+        self.assertIn(7, non_sensitive)
 
     def test_relevant_submissions_hidden_released_slot(self):
         with scopes_disabled():
@@ -102,6 +118,33 @@ class QueriesTest(SamawareTestCase):
             self.assertEqual(list(queries.get_access_teams(self.event)), [sd])
             settings.access_teams.clear()
             self.assertFalse(queries.get_access_teams(self.event).exists())
+
+    def test_sensitive_requirement_teams(self):
+        with scopes_disabled():
+            sd = self.event.teams.get(name="Speakers' Desk")
+            stm = self.event.teams.get(name='Stage Management')
+            settings = self.event.samaware_settings
+
+            settings.access_teams.set([stm])
+            settings.sensitive_requirement_teams.set([sd, stm])
+            self.assertEqual(list(queries.get_sensitive_requirement_teams(self.event)), [stm])
+
+    def test_submissions_with_tech_requirements(self):
+        with scope(event=self.event):
+            first, second = Submission.objects.filter(event=self.event).order_by('pk')[:2]
+            stm = self.event.teams.get(name='Stage Management')
+            TechRequirement.objects.create(event=self.event, submission=first, team=stm, title='Public')
+            TechRequirement.objects.create(
+                event=self.event, submission=second, team=stm, title='Secret', sensitive=True
+            )
+
+            non_sensitive = set(queries.get_submissions_with_tech_requirements(self.event))
+            all_submissions = set(
+                queries.get_submissions_with_tech_requirements(self.event, include_sensitive=True)
+            )
+
+        self.assertEqual(non_sensitive, {first})
+        self.assertEqual(all_submissions, {first, second})
 
     def test_all_speakers(self):
         with scope(event=self.event):

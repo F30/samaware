@@ -12,6 +12,7 @@ from pretalx.submission.models import Submission
 
 from . import queries
 from .models import SamAwareSettings, SpeakerCareMessage, TechRequirement, TechRequirementComment
+from .permissions import SENSITIVE_REQUIREMENT_PERMISSION
 
 
 class SubmissionChoiceField(SafeModelChoiceField):
@@ -163,6 +164,11 @@ class TechRequirementExportFilter(BaseTechRequirementFilter):
         label=_('Include sensitive Requirements'), label_suffix='', required=False
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.user.has_perm(SENSITIVE_REQUIREMENT_PERMISSION, self.event):
+            del self.fields['include_sensitive']
+
 
 class InternalNotesForm(forms.ModelForm):
     default_renderer = forms.renderers.DjangoTemplates
@@ -189,9 +195,12 @@ class TechRequirementForm(forms.ModelForm):
         submission_queryset = kwargs.pop('submission_queryset')
         submission_initial = kwargs.pop('submission_initial', None)
         team_queryset = kwargs.pop('team_queryset')
+        allow_sensitive = kwargs.pop('allow_sensitive', False)
 
         super().__init__(*args, **kwargs)
 
+        if not allow_sensitive:
+            del self.fields['sensitive']
         self.fields['submission'].queryset = submission_queryset
         if submission_initial:
             self.fields['submission'].initial = submission_initial
@@ -234,23 +243,30 @@ class CareMessageForm(forms.ModelForm):
 class SamAwareSettingsForm(forms.ModelForm):
     class Meta:
         model = SamAwareSettings
-        fields = ['access_teams', 'requirement_teams']
+        fields = ['access_teams', 'sensitive_requirement_teams', 'requirement_teams']
         field_classes = {
             'access_teams': SafeModelMultipleChoiceField,
+            'sensitive_requirement_teams': SafeModelMultipleChoiceField,
             'requirement_teams': SafeModelMultipleChoiceField,
         }
         widgets = {
             'access_teams': forms.CheckboxSelectMultiple,
+            'sensitive_requirement_teams': forms.CheckboxSelectMultiple,
             'requirement_teams': forms.CheckboxSelectMultiple,
         }
         labels = {
             'access_teams': _('Teams with access to SamAware'),
+            'sensitive_requirement_teams': _('Teams with access to sensitive Tech Requirements'),
             'requirement_teams': _('Teams that can be assigned to Tech Requirements'),
         }
         help_texts = {
             'access_teams': _(
                 'Members do not need any other permission for SamAware, but pretalx itself requires at '
                 'least one permission per team.'
+            ),
+            'sensitive_requirement_teams': _(
+                'Teams with "Can work with and change proposals" always have access to sensitive Tech '
+                'Requirements. Selected teams must also be selected for access to SamAware.'
             ),
         }
 
@@ -259,5 +275,20 @@ class SamAwareSettingsForm(forms.ModelForm):
         self.instance = SamAwareSettings.for_event(event)
         super().__init__(*args, **kwargs, instance=self.instance)
         teams = queries.get_event_teams(event)
-        for field in ('access_teams', 'requirement_teams'):
+        for field in ('access_teams', 'sensitive_requirement_teams', 'requirement_teams'):
             self.fields[field].queryset = teams.select_related('organiser')
+
+    def clean(self):
+        cleaned_data = super().clean()
+        access_teams = set(cleaned_data.get('access_teams') or ())
+        sensitive_teams = cleaned_data.get('sensitive_requirement_teams') or ()
+        without_access = [team for team in sensitive_teams if team not in access_teams]
+        if without_access:
+            names = ', '.join(team.name for team in without_access)
+            self.add_error(
+                'sensitive_requirement_teams',
+                _('Selected teams must also be selected for access to SamAware: {teams}.').format(
+                    teams=names
+                ),
+            )
+        return cleaned_data

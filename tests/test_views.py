@@ -54,6 +54,17 @@ class TechRequirementsTestMixin:
         with scope(event=self.event):
             return TechRequirement.objects.create(**defaults)
 
+    def login_as_stm_user(self):
+        """
+        Switch to a user with access to SamAware, but without access to sensitive Tech Requirements.
+        """
+        self.stm_user = User.objects.get(email='stage@example.org')
+        self.client.force_login(self.stm_user)
+
+    def grant_sensitive_access(self):
+        with scope(event=self.event):
+            self.event.samaware_settings.sensitive_requirement_teams.add(self.stm)
+
     def set_slot_start(self, start, submission=None):
         with scope(event=self.event):
             slot = TalkSlot.objects.get(
@@ -100,6 +111,31 @@ class DashboardTest(TechRequirementsTestMixin, ViewsTestCase):
         self.assertEqual(len(response.context['tech_requirements']), 2)
         self.assertEqual(len(response.context['tech_requirements_4h']), 1)
         self.assertEqual(len(response.context['tech_requirements_needs_info']), 1)
+
+    def test_sensitive_requirements(self):
+        with scope(event=self.event):
+            submission = self.event.talks.filter(do_not_record=True).first()
+        self.set_slot_start(timezone.now() + timedelta(hours=1), submission)
+        secret = self.add_requirement(
+            submission=submission, sensitive=True, status=TechRequirement.Status.NEEDS_INFO
+        )
+        self.login_as_stm_user()
+
+        response = self.client.get(self.path)
+        for key in ('tech_requirements', 'tech_requirements_4h', 'tech_requirements_needs_info'):
+            self.assertNotIn(secret, response.context[key])
+        # Hidden Requirements must not hide the Talk from the "no recording, no requirement" list
+        self.assertIn(
+            submission, [slot.submission for slot in response.context['no_recording_no_requirement_slots']]
+        )
+
+        self.grant_sensitive_access()
+        response = self.client.get(self.path)
+        for key in ('tech_requirements', 'tech_requirements_4h', 'tech_requirements_needs_info'):
+            self.assertIn(secret, response.context[key])
+        self.assertNotIn(
+            submission, [slot.submission for slot in response.context['no_recording_no_requirement_slots']]
+        )
 
 
 class TalkOverviewTest(TechRequirementsTestMixin, ViewsTestCase):
@@ -221,6 +257,35 @@ class TalkOverviewTest(TechRequirementsTestMixin, ViewsTestCase):
         create_url = reverse('plugins:samaware:tech_requirement_create', kwargs={'event': self.event.slug})
         self.assertContains(response, f'{create_url}?submission={self.submission.code}')
 
+    def test_sensitive_requirement(self):
+        self.add_requirement(sensitive=True, title='Secret requirement')
+        self.login_as_stm_user()
+
+        self.assertNotContains(self.client.get(self.path), 'Secret requirement')
+
+        self.grant_sensitive_access()
+        self.assertContains(self.client.get(self.path), 'Secret requirement')
+
+    def test_rejected_submission_with_sensitive_requirement(self):
+        with scope(event=self.event):
+            rejected = Submission.objects.get(pk=7, event=self.event)
+        self.add_requirement(submission=rejected, sensitive=True, title='Rejected secret')
+        path = reverse(
+            'plugins:samaware:talk_overview', kwargs={'event': self.event.slug, 'code': rejected.code}
+        )
+        notes_path = reverse(
+            'plugins:samaware:internal_notes_fragment',
+            kwargs={'event': self.event.slug, 'code': rejected.code},
+        )
+        self.login_as_stm_user()
+
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.get(notes_path).status_code, 404)
+
+        self.grant_sensitive_access()
+        self.assertEqual(self.client.get(path).status_code, 200)
+        self.assertEqual(self.client.get(notes_path).status_code, 200)
+
 
 class SpeakerToggleArrivedTest(ViewsTestCase):
     def setUp(self):
@@ -326,6 +391,20 @@ class NoRecordingListTest(TechRequirementsTestMixin, ViewsTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context['slots']), 1)
 
+    def test_no_requirement_sensitive(self):
+        with scope(event=self.event):
+            submission = self.event.talks.filter(do_not_record=True).first()
+        self.add_requirement(submission=submission, sensitive=True)
+        self.login_as_stm_user()
+
+        # Sensitive Requirements the user cannot see don't count
+        response = self.client.get(self.path + '?no_requirement=on')
+        self.assertIn(submission, [slot.submission for slot in response.context['slots']])
+
+        self.grant_sensitive_access()
+        response = self.client.get(self.path + '?no_requirement=on')
+        self.assertNotIn(submission, [slot.submission for slot in response.context['slots']])
+
 
 class TechRequirementListTest(TechRequirementsTestMixin, ViewsTestCase):
     def setUp(self):
@@ -416,15 +495,13 @@ class TechRequirementListTest(TechRequirementsTestMixin, ViewsTestCase):
         response = self.get_as('stage@example.org', '?filtered=1&only_future=on')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            self.titles(response), {'Upcoming stage management req', 'VOC req', 'No team req', 'Secret'}
-        )
+        self.assertEqual(self.titles(response), {'Upcoming stage management req', 'VOC req', 'No team req'})
 
     def test_team_overrides_own_teams(self):
         response = self.get_as('stage@example.org', f'?team={self.voc.pk}')
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.titles(response), {'VOC req', 'Secret'})
+        self.assertEqual(self.titles(response), {'VOC req'})
 
     def test_own_teams_option_absent_for_admin(self):
         response = self.client.get(self.path)
@@ -472,6 +549,15 @@ class TechRequirementListTest(TechRequirementsTestMixin, ViewsTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'samaware-sensitive even')
+
+    def test_sensitive_hidden_without_access(self):
+        self.login_as_stm_user()
+        response = self.client.get(self.path + '?filtered=1')
+        self.assertNotIn(self.sensitive, response.context['requirements'])
+
+        self.grant_sensitive_access()
+        response = self.client.get(self.path + '?filtered=1')
+        self.assertIn(self.sensitive, response.context['requirements'])
 
 
 class TechRequirementDetailTest(TechRequirementsTestMixin, ViewsTestCase):
@@ -642,6 +728,25 @@ class TechRequirementDetailTest(TechRequirementsTestMixin, ViewsTestCase):
                 self.assertTrue(
                     any('This talk starts in less than 24 hours' in message for message in messages)
                 )
+
+    def test_sensitive_direct_access(self):
+        requirement = self.add_requirement(sensitive=True)
+        self.login_as_stm_user()
+        comment = self.add_comment(requirement, author=self.stm_user)
+
+        for name, path, methods in (
+            ('detail', self.detail_path(requirement), ('get',)),
+            ('status', self.status_path(requirement), ('post',)),
+            ('comment', self.comment_path(requirement), ('post',)),
+            ('comment_delete', self.comment_delete_path(comment), ('get', 'post')),
+        ):
+            for method in methods:
+                with self.subTest(name=name, method=method):
+                    self.assertEqual(getattr(self.client, method)(path).status_code, 404)
+
+        self.grant_sensitive_access()
+        self.assertEqual(self.client.get(self.detail_path(requirement)).status_code, 200)
+        self.assertEqual(self.client.get(self.comment_delete_path(comment)).status_code, 200)
 
 
 class TechRequirementEditTest(TechRequirementsTestMixin, ViewsTestCase):
@@ -834,6 +939,38 @@ class TechRequirementEditTest(TechRequirementsTestMixin, ViewsTestCase):
         messages = [str(message) for message in response.context['messages']]
         self.assertTrue(any('This talk starts in less than 24 hours' in message for message in messages))
 
+    def test_sensitive_direct_access(self):
+        requirement = self.add_requirement(sensitive=True)
+        self.login_as_stm_user()
+
+        for method in ('get', 'post'):
+            for path in (self.update_path(requirement), self.delete_path(requirement)):
+                with self.subTest(path=path, method=method):
+                    self.assertEqual(getattr(self.client, method)(path).status_code, 404)
+
+        self.grant_sensitive_access()
+        self.assertEqual(self.client.get(self.update_path(requirement)).status_code, 200)
+
+    def test_sensitive_field_requires_access(self):
+        requirement = self.add_requirement()
+        data = self.post_data(requirement, sensitive='on')
+        self.login_as_stm_user()
+
+        self.assertNotIn('sensitive', self.client.get(self.create_path).context['form'].fields)
+        self.assertNotIn('sensitive', self.client.get(self.update_path(requirement)).context['form'].fields)
+
+        self.assertEqual(self.client.post(self.create_path, data).status_code, 302)
+        self.assertEqual(self.client.post(self.update_path(requirement), data).status_code, 302)
+        with scope(event=self.event):
+            self.assertFalse(self.event.tech_requirements.filter(sensitive=True).exists())
+
+        self.grant_sensitive_access()
+        self.assertIn('sensitive', self.client.get(self.update_path(requirement)).context['form'].fields)
+        self.assertEqual(self.client.post(self.update_path(requirement), data).status_code, 302)
+        with scope(event=self.event):
+            requirement.refresh_from_db()
+        self.assertTrue(requirement.sensitive)
+
 
 class TechRequirementExportPageTest(TechRequirementsTestMixin, ViewsTestCase):
     def setUp(self):
@@ -858,6 +995,15 @@ class TechRequirementExportPageTest(TechRequirementsTestMixin, ViewsTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['download_url'], self.csv_path + query)
+
+    def test_include_sensitive_field_requires_access(self):
+        self.login_as_stm_user()
+        response = self.client.get(self.path)
+        self.assertNotIn('include_sensitive', response.context['filter_form'].fields)
+
+        self.grant_sensitive_access()
+        response = self.client.get(self.path)
+        self.assertIn('include_sensitive', response.context['filter_form'].fields)
 
 
 class TechRequirementExportTest(TechRequirementsTestMixin, ViewsTestCase):
@@ -1019,6 +1165,15 @@ class TechRequirementExportTest(TechRequirementsTestMixin, ViewsTestCase):
         self.assertEqual(row[3], '')  # Room
         self.assertEqual(row[5], '')  # Team
         self.assertEqual(row[12], '')  # Author
+
+    def test_sensitive_requires_access(self):
+        self.login_as_stm_user()
+        _response, rows = self.get_rows('?include_sensitive=on&filtered=1')
+        self.assertNotIn('Secret', self.titles(rows))
+
+        self.grant_sensitive_access()
+        _response, rows = self.get_rows('?include_sensitive=on&filtered=1')
+        self.assertIn('Secret', self.titles(rows))
 
 
 class CareMessageTest(ViewsTestCase):
@@ -1352,7 +1507,7 @@ class SettingsTest(ViewsTestCase):
 
         self.assertEqual(response.status_code, 200)
         fields = response.context['form'].fields
-        self.assertEqual(list(fields), ['access_teams', 'requirement_teams'])
+        self.assertEqual(list(fields), ['access_teams', 'sensitive_requirement_teams', 'requirement_teams'])
         for field in fields.values():
             names = list(field.queryset.values_list('name', flat=True))
             self.assertEqual(names, ["Speakers' Desk", 'Stage Management', 'VOC'])
@@ -1363,18 +1518,45 @@ class SettingsTest(ViewsTestCase):
             voc = self.event.teams.get(name='VOC')
 
         response = self.client.post(
-            self.path, {'access_teams': [stm.pk], 'requirement_teams': [voc.pk]}, follow=True
+            self.path,
+            {
+                'access_teams': [stm.pk],
+                'sensitive_requirement_teams': [stm.pk],
+                'requirement_teams': [voc.pk],
+            },
+            follow=True,
         )
 
         self.assertEqual(response.status_code, 200)
 
         with scope(event=self.event):
-            selected = list(self.event.samaware_settings.requirement_teams.all())
             access = list(self.event.samaware_settings.access_teams.all())
+            sensitive = list(self.event.samaware_settings.sensitive_requirement_teams.all())
+            selected = list(self.event.samaware_settings.requirement_teams.all())
 
         self.assertEqual(access, [stm])
+        self.assertEqual(sensitive, [stm])
         self.assertEqual(selected, [voc])
         self.assertNotIn(stm, selected)
+
+    def test_reject_sensitive_team_without_access(self):
+        with scope(event=self.event):
+            stm = self.event.teams.get(name='Stage Management')
+            # `voc` has `can_change_submissions=True`, which is still rejected unless in `access_teams`
+            voc = self.event.teams.get(name='VOC')
+
+        response = self.client.post(
+            self.path,
+            {'sensitive_requirement_teams': [stm.pk, voc.pk], 'requirement_teams': [voc.pk]},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        errors = str(response.context['form'].errors['sensitive_requirement_teams'])
+        self.assertIn('Stage Management', errors)
+        self.assertIn('VOC', errors)
+
+        with scope(event=self.event):
+            self.assertEqual(list(self.event.samaware_settings.sensitive_requirement_teams.all()), [])
 
 
 class OrgaPageSignalsTest(TechRequirementsTestMixin, ViewsTestCase):
@@ -1472,3 +1654,21 @@ class OrgaPageSignalsTest(TechRequirementsTestMixin, ViewsTestCase):
 
         self.assertEqual(button_html, '')
         self.assertEqual(requirements_html, '')
+
+    def test_rejected_submission_with_sensitive_requirement(self):
+        with scope(event=self.event):
+            submission = Submission.objects.get(id=7, event=self.event)
+        self.add_requirement(submission=submission, sensitive=True, title='Rejected secret')
+        path = self.submission_path(submission)
+        request = self.client.get(path).wsgi_request
+        self.login_as_stm_user()
+        request.user = self.stm_user
+
+        with scope(event=self.event):
+            self.assertNotIn('Rejected secret', str(samaware_below_orga_page(None, request)))
+            self.assertNotIn('Show in SamAware', str(samaware_above_orga_page(None, request)))
+
+            self.grant_sensitive_access()
+            self.stm_user.permission_cache.clear()
+            self.assertIn('Rejected secret', str(samaware_below_orga_page(None, request)))
+            self.assertIn('Show in SamAware', str(samaware_above_orga_page(None, request)))

@@ -29,7 +29,11 @@ from pretalx.schedule.models import TalkSlot
 from pretalx.submission.models.submission import Submission, SubmissionStates
 
 from . import forms, models, queries, tables
-from .permissions import ACCESS_PERMISSION
+from .permissions import (
+    ACCESS_PERMISSION,
+    SENSITIVE_REQUIREMENT_PERMISSION,
+    filter_visible_tech_requirements,
+)
 
 
 # htmx requires 'unsafe-eval' for its "delay" Modifier
@@ -55,6 +59,9 @@ class Dashboard(EventPermissionRequired, TemplateView):
         data['unreleased_changes'] = self.request.event.wip_schedule.changes
         data['speaker_care_messages'] = self.request.event.speaker_care_messages.all()
         tech_requirements = models.TechRequirement.with_slots.filter(event=self.request.event)
+        tech_requirements = filter_visible_tech_requirements(
+            tech_requirements, self.request.event, self.request.user
+        )
         data['tech_requirements'] = tech_requirements.active()
         data['tech_requirements_4h'] = tech_requirements.active(self.timeframe)
         data['tech_requirements_needs_info'] = data['tech_requirements'].filter(
@@ -62,7 +69,12 @@ class Dashboard(EventPermissionRequired, TemplateView):
         )
         data['no_recording_slots'] = no_recording_slots
         data['no_recording_no_requirement_slots'] = no_recording_slots.exclude(
-            submission__in=queries.get_submissions_with_tech_requirements(self.request.event)
+            submission__in=queries.get_submissions_with_tech_requirements(
+                self.request.event,
+                include_sensitive=self.request.user.has_perm(
+                    SENSITIVE_REQUIREMENT_PERMISSION, self.request.event
+                ),
+            )
         )
         data['no_recording_slots_4h'] = queries.get_slots_without_recording(
             self.request.event, self.timeframe
@@ -79,7 +91,12 @@ class TalkOverview(PermissionRequired, DetailView):
     context_object_name = 'submission'
 
     def get_queryset(self):
-        return queries.get_relevant_submissions(self.request.event).select_related('event', 'track')
+        return queries.get_relevant_submissions(
+            self.request.event,
+            include_sensitive=self.request.user.has_perm(
+                SENSITIVE_REQUIREMENT_PERMISSION, self.request.event
+            ),
+        ).select_related('event', 'track')
 
     def get_context_data(self, **kwargs):
         data = super().get_context_data(**kwargs)
@@ -98,7 +115,9 @@ class TalkOverview(PermissionRequired, DetailView):
         )
 
         # Includes every status, in the model's default order
-        data['tech_requirements'] = obj.tech_requirements.select_related('team')
+        data['tech_requirements'] = filter_visible_tech_requirements(
+            obj.tech_requirements.select_related('team'), self.request.event, self.request.user
+        )
         data['can_add_requirement'] = queries.get_accepted_submissions(obj.event).filter(pk=obj.pk).exists()
 
         return data
@@ -117,7 +136,13 @@ class SpeakerToggleArrived(PermissionRequired, View):
 
     def get_object(self):
         speakers = SpeakerProfile.objects.filter(
-            event=self.request.event, submissions__in=queries.get_relevant_submissions(self.request.event)
+            event=self.request.event,
+            submissions__in=queries.get_relevant_submissions(
+                self.request.event,
+                include_sensitive=self.request.user.has_perm(
+                    SENSITIVE_REQUIREMENT_PERMISSION, self.request.event
+                ),
+            ),
         ).select_related('event')
         return get_object_or_404(speakers.distinct(), code__iexact=self.kwargs['code'])
 
@@ -182,7 +207,12 @@ class NoRecordingList(EventPermissionRequired, SingleTableMixin, ListView):
 
         if filter_form.is_valid() and filter_form.cleaned_data.get('no_requirement'):
             slots = slots.exclude(
-                submission__in=queries.get_submissions_with_tech_requirements(self.request.event)
+                submission__in=queries.get_submissions_with_tech_requirements(
+                    self.request.event,
+                    include_sensitive=self.request.user.has_perm(
+                        SENSITIVE_REQUIREMENT_PERMISSION, self.request.event
+                    ),
+                )
             )
 
         return slots.select_related('submission', 'submission__track', 'submission__event', 'room')
@@ -205,6 +235,7 @@ class TechRequirementList(EventPermissionRequired, SingleTableMixin, ListView):
         queryset = models.TechRequirement.with_slots.filter(event=self.request.event).select_related(
             'event', 'submission__event', 'team'
         )
+        queryset = filter_visible_tech_requirements(queryset, self.request.event, self.request.user)
         if not self.filter_form.is_valid():
             return queryset.none()
 
@@ -233,9 +264,10 @@ class TechRequirementDetail(PermissionRequired, DetailView):
     context_object_name = 'requirement'
 
     def get_queryset(self):
-        return models.TechRequirement.objects.filter(event=self.request.event).select_related(
+        queryset = models.TechRequirement.objects.filter(event=self.request.event).select_related(
             'submission__event', 'team', 'author'
         )
+        return filter_visible_tech_requirements(queryset, self.request.event, self.request.user)
 
     def get_permission_object(self):
         return self.get_object().submission
@@ -272,8 +304,11 @@ class TechRequirementEdit(PermissionRequired, CreateOrUpdateView):
         if self.object is not None:
             return self.object
         if 'pk' in self.kwargs:
-            queryset = models.TechRequirement.objects.select_related('submission__event', 'author')
-            return queryset.get(pk=self.kwargs['pk'], event=self.request.event)
+            queryset = models.TechRequirement.objects.filter(event=self.request.event).select_related(
+                'submission__event', 'author'
+            )
+            queryset = filter_visible_tech_requirements(queryset, self.request.event, self.request.user)
+            return get_object_or_404(queryset, pk=self.kwargs['pk'])
         return None
 
     def get_permission_object(self):
@@ -291,6 +326,9 @@ class TechRequirementEdit(PermissionRequired, CreateOrUpdateView):
             submission_queryset |= self.request.event.submissions.filter(pk=self.object.submission.pk)
         kwargs['submission_queryset'] = submission_queryset
         kwargs['team_queryset'] = queries.get_requirement_teams(self.request.event)
+        kwargs['allow_sensitive'] = self.request.user.has_perm(
+            SENSITIVE_REQUIREMENT_PERMISSION, self.request.event
+        )
 
         if not self.object and 'submission' in self.request.GET:
             submission = submission_queryset.filter(code__iexact=self.request.GET['submission']).first()
@@ -364,9 +402,10 @@ class TechRequirementDelete(PermissionRequired, ActionConfirmMixin, DeleteView):
     model = models.TechRequirement
 
     def get_queryset(self):
-        return models.TechRequirement.objects.filter(event=self.request.event).select_related(
+        queryset = models.TechRequirement.objects.filter(event=self.request.event).select_related(
             'submission__event'
         )
+        return filter_visible_tech_requirements(queryset, self.request.event, self.request.user)
 
     def get_permission_object(self):
         return self.get_object().submission
@@ -406,6 +445,7 @@ class TechRequirementStatusChange(PermissionRequired, View):
         queryset = models.TechRequirement.objects.filter(event=self.request.event).select_related(
             'event', 'submission__event'
         )
+        queryset = filter_visible_tech_requirements(queryset, self.request.event, self.request.user)
         return get_object_or_404(queryset, pk=self.kwargs['pk'])
 
     def get_permission_object(self):
@@ -437,6 +477,7 @@ class TechRequirementCommentCreate(PermissionRequired, View):
         queryset = models.TechRequirement.objects.filter(event=self.request.event).select_related(
             'event', 'submission__event'
         )
+        queryset = filter_visible_tech_requirements(queryset, self.request.event, self.request.user)
         return get_object_or_404(queryset, pk=self.kwargs['pk'])
 
     def get_permission_object(self):
@@ -467,6 +508,8 @@ class TechRequirementCommentDelete(PermissionRequired, ActionConfirmMixin, Delet
 
     def get_queryset(self):
         comments = models.TechRequirementComment.objects.filter(requirement__event=self.request.event)
+        if not self.request.user.has_perm(SENSITIVE_REQUIREMENT_PERMISSION, self.request.event):
+            comments = comments.exclude(requirement__sensitive=True)
         # The back link and moderation check use the Requirement's Event; pretalx uses the Submission's
         return comments.select_related('author', 'requirement__event', 'requirement__submission__event')
 
@@ -537,6 +580,7 @@ class TechRequirementExport(EventPermissionRequired, View):
         queryset = models.TechRequirement.with_slots.filter(event=request.event).select_related(
             'event', 'submission', 'team', 'author'
         )
+        queryset = filter_visible_tech_requirements(queryset, request.event, request.user)
         queryset = filter_form.filter_queryset(queryset)
         if not filter_form.cleaned_data.get('include_sensitive'):
             queryset = queryset.exclude(sensitive=True)
@@ -567,6 +611,7 @@ class TechRequirementExport(EventPermissionRequired, View):
                 _('Updated'),
                 _('Comments'),
                 _('Latest comment'),
+                # Keep the column stable for downstream scripts and spreadsheets
                 _('Sensitive'),
                 _('Author'),
                 _('URL'),
@@ -725,7 +770,12 @@ class SearchFragment(EventPermissionRequired, TemplateView):
     def get_context_data(self, **kwargs):
         data = super().get_context_data(**kwargs)
 
-        submissions = queries.get_relevant_submissions(self.request.event)
+        submissions = queries.get_relevant_submissions(
+            self.request.event,
+            include_sensitive=self.request.user.has_perm(
+                SENSITIVE_REQUIREMENT_PERMISSION, self.request.event
+            ),
+        )
         query = self.request.GET.get('query')
         if query:
             submissions = submissions.filter(
@@ -758,7 +808,12 @@ class InternalNotesFragment(PermissionRequired, UpdateView):
     template_name = 'samaware/fragments/form_or_content.html'
 
     def get_queryset(self):
-        return queries.get_relevant_submissions(self.request.event)
+        return queries.get_relevant_submissions(
+            self.request.event,
+            include_sensitive=self.request.user.has_perm(
+                SENSITIVE_REQUIREMENT_PERMISSION, self.request.event
+            ),
+        )
 
     def get_context_data(self, **kwargs):
         data = super().get_context_data(**kwargs)
