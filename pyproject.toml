@@ -5,7 +5,7 @@ build-backend = "uv_build"
 [project]
 name = "samaware"
 description = "pretalx plugin with enhanced features for speaker care during a conference"
-version = "2.1.0"
+version = "3.0.0"
 authors = [
   {name = "Felix Dreissig", email = "f30@f30.me"},
 ]
